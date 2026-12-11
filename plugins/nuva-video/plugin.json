@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "nuva-video",
+  "version": "1.0.0",
+  "description": "Generate videos with synchronized native audio on Nuva Platform (minimax-h3 and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+  "author": {
+    "name": "Nuva Lab, Inc.",
+    "email": "support@nuvalab.ai",
+    "url": "https://platform.nuvalab.ai"
+  },
+  "homepage": "https://platform.nuvalab.ai",
+  "repository": "https://github.com/Nuva-Lab/nuva-plugins",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "video-generation",
+    "audio",
+    "minimax-h3",
+    "ref2v",
+    "t2v",
+    "mcp",
+    "nuva"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Nuva Video",
+        "shortDescription": "AI video with native audio.",
+        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP to discover live video models (minimax-h3 and minimax-h3-turbo), calculate deterministic per-clip cost estimates, submit text-to-video or multi-reference video jobs, monitor progress, retrieve signed output URLs, and inspect account usage.",
+        "developerName": "Nuva Lab, Inc.",
+        "category": "Design & Media",
+        "websiteURL": "https://platform.nuvalab.ai",
+        "supportURL": "https://platform.nuvalab.ai/docs",
+        "privacyPolicyURL": "https://platform.nuvalab.ai/legal/privacy",
+        "termsOfServiceURL": "https://platform.nuvalab.ai/legal/terms",
+        "composerIcon": "./assets/icon.png",
+        "composerIconDark": "./assets/icon-dark.png",
+        "logo": "./assets/logo.png",
+        "logoDark": "./assets/logo-dark.png"
+      },
+      "onboardingSkill": "./skills/nuva-video/SKILL.md"
+    }
+  }
+}

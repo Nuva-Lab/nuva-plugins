@@ -1,0 +1,27 @@
+{
+  "name": "nuva-video",
+  "displayName": "Nuva Video",
+  "version": "1.0.0",
+  "description": "Generate videos with synchronized native audio on Nuva Platform (minimax-h3 and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+  "author": {
+    "name": "Nuva Lab, Inc.",
+    "email": "support@nuvalab.ai",
+    "url": "https://platform.nuvalab.ai"
+  },
+  "homepage": "https://platform.nuvalab.ai",
+  "repository": "https://github.com/Nuva-Lab/nuva-plugins",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "video-generation",
+    "audio",
+    "minimax-h3",
+    "ref2v",
+    "t2v",
+    "mcp",
+    "nuva"
+  ],
+  "logo": "./assets/logo.png",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

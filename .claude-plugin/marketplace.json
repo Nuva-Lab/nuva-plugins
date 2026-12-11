@@ -1,0 +1,40 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "nuva-lab",
+  "owner": {
+    "name": "Nuva Lab, Inc.",
+    "email": "support@nuvalab.ai",
+    "url": "https://platform.nuvalab.ai"
+  },
+  "metadata": {
+    "description": "Official Nuva Lab plugins for Nuva Platform, including AI video generation with synchronized native audio.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "nuva-video",
+      "source": "./plugins/nuva-video",
+      "description": "Generate videos with synchronized native audio on Nuva Platform (minimax-h3 and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Nuva Lab, Inc.",
+        "email": "support@nuvalab.ai",
+        "url": "https://platform.nuvalab.ai"
+      },
+      "homepage": "https://platform.nuvalab.ai",
+      "repository": "https://github.com/Nuva-Lab/nuva-plugins",
+      "license": "MIT",
+      "category": "media",
+      "keywords": [
+        "video",
+        "video-generation",
+        "audio",
+        "minimax-h3",
+        "ref2v",
+        "t2v",
+        "mcp",
+        "nuva"
+      ]
+    }
+  ]
+}
