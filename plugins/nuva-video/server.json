@@ -3,8 +3,34 @@
   "name": "ai.nuvalab/nuva-video",
   "title": "Nuva Video",
   "description": "Generate videos with synchronized native audio on Nuva Platform via OAuth 2.1 MCP.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://platform.nuvalab.ai",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/Nuva-Lab/nuva-plugins/main/plugins/nuva-video/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "light"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/Nuva-Lab/nuva-plugins/main/plugins/nuva-video/assets/icon-dark.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"],
+      "theme": "dark"
+    },
+    {
+      "src": "https://platform.nuvalab.ai/nuva-mark.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"],
+      "theme": "light"
+    },
+    {
+      "src": "https://platform.nuvalab.ai/nuva-mark-inverse.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"],
+      "theme": "dark"
+    }
+  ],
   "repository": {
     "url": "https://github.com/Nuva-Lab/nuva-plugins",
     "source": "github",

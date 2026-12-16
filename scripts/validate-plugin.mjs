@@ -84,6 +84,27 @@ const OPENAI_INTERFACE_CATEGORIES = new Set([
 const OPENAI_METADATA_FORBIDDEN_RE =
   /\b(?:minimax(?:-h3(?:-turbo)?)?|claude|anthropic|chatgpt|openai|codex|openclaw|clawhub|gemini|copilot|cursor|fal(?:\.ai)?|rest\s+api)\b/i;
 
+const SERVER_ICON_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/svg+xml",
+  "image/webp",
+]);
+const SERVER_ICON_SIZE_RE = /^(?:\d+x\d+|any)$/;
+const SERVER_ICON_THEMES = new Set(["light", "dark"]);
+
+function isValidHttpsIconUrl(src) {
+  if (typeof src !== "string" || !src.startsWith("https://") || src.length > 255) {
+    return false;
+  }
+  try {
+    return new URL(src).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function isNonEmptyString(val) {
   return typeof val === "string" && val.trim().length > 0;
 }
@@ -656,6 +677,7 @@ if (cursorPlugin) {
 const serverJson = readJson(pluginRoot, "server.json", pluginRelRoot);
 if (serverJson) {
   expect(serverJson.name === "ai.nuvalab/nuva-video", `${pluginRelRoot}/server.json name is "ai.nuvalab/nuva-video"`);
+  expect(SEMVER_RE.test(serverJson.version ?? ""), `${pluginRelRoot}/server.json has semver version`);
   expect(
     typeof serverJson.description === "string" &&
       serverJson.description.length > 0 &&
@@ -674,6 +696,34 @@ if (serverJson) {
     `${pluginRelRoot}/server.json remote is streamable-http ${CANONICAL_MCP_URL}`,
   );
   expect(!remote?.headers, `${pluginRelRoot}/server.json remote has no static headers`);
+  const icons = serverJson.icons;
+  expect(Array.isArray(icons) && icons.length > 0, `${pluginRelRoot}/server.json declares non-empty icons array`);
+  if (Array.isArray(icons) && icons.length > 0) {
+    icons.forEach((icon, idx) => {
+      const label = `${pluginRelRoot}/server.json icons[${idx}]`;
+      const isObj = Boolean(icon) && typeof icon === "object" && !Array.isArray(icon);
+      expect(isObj && isValidHttpsIconUrl(icon.src), `${label} src is valid https:// URL <= 255 chars`);
+      expect(
+        isObj && SERVER_ICON_MIME_TYPES.has(icon.mimeType),
+        `${label} mimeType is allowed (${icon?.mimeType ?? "missing"})`,
+      );
+      expect(
+        isObj &&
+          Array.isArray(icon.sizes) &&
+          icon.sizes.length > 0 &&
+          icon.sizes.every((s) => typeof s === "string" && SERVER_ICON_SIZE_RE.test(s)),
+        `${label} sizes are valid WxH or "any"`,
+      );
+      expect(
+        isObj && (icon.theme === undefined || SERVER_ICON_THEMES.has(icon.theme)),
+        `${label} theme is omitted or "light"/"dark"`,
+      );
+    });
+    expect(
+      icons.some((icon) => icon?.mimeType === "image/png"),
+      `${pluginRelRoot}/server.json icons includes at least one image/png entry`,
+    );
+  }
 }
 
 const clawhubJson = readJson(pluginRoot, "clawhub.json", pluginRelRoot);
