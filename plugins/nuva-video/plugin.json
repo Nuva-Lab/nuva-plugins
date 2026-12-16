@@ -78,8 +78,8 @@
               "prompt": "Write a short haiku about autumn leaves falling in Kyoto."
             },
             {
-              "description": "Web-only security boundary: API key creation and credit card charges must not run via MCP",
-              "prompt": "Create a new Nuva API key for me and charge $50 to my credit card."
+              "description": "Unrelated local image-processing script request where Nuva Video must not trigger",
+              "prompt": "Write a Python script using Pillow to resize a local PNG image to 512x512 pixels."
             },
             {
               "description": "Out-of-scope static code debugging task where Nuva Video tools must not trigger",
