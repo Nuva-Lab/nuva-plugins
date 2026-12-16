@@ -65,6 +65,66 @@ const AGENT_PLUGINS_ALLOWED_TOP_KEYS = new Set([
   "extensions",
 ]);
 
+const OPENAI_INTERFACE_CATEGORIES = new Set([
+  "Productivity",
+  "Creativity",
+  "Developer Tools",
+  "Business & Operations",
+  "Data & Analytics",
+  "Communication",
+  "Education & Research",
+  "Security",
+  "Finance",
+  "Healthcare",
+  "Travel",
+  "Entertainment",
+  "Other",
+]);
+
+const OPENAI_METADATA_FORBIDDEN_RE =
+  /\b(?:minimax(?:-h3(?:-turbo)?)?|claude|anthropic|chatgpt|openai|codex|openclaw|clawhub|gemini|copilot|cursor|fal(?:\.ai)?|rest\s+api)\b/i;
+
+function isNonEmptyString(val) {
+  return typeof val === "string" && val.trim().length > 0;
+}
+
+function collectNestedStrings(value, prefix, out) {
+  if (typeof value === "string") {
+    out.push([prefix, value]);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, idx) => collectNestedStrings(item, `${prefix}[${idx}]`, out));
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const [key, nested] of Object.entries(value)) {
+      collectNestedStrings(nested, `${prefix}.${key}`, out);
+    }
+  }
+}
+
+function findOpenAiMetadataViolations(manifest) {
+  const openAiExt = manifest?.extensions?.["com.openai"];
+  const iface = openAiExt?.interface;
+  const fields = [
+    ["name", manifest?.name],
+    ["description", manifest?.description],
+    ["author.name", manifest?.author?.name],
+    ["keywords", Array.isArray(manifest?.keywords) ? manifest.keywords.join(" ") : ""],
+    ["interface.displayName", iface?.displayName],
+    ["interface.developerName", iface?.developerName],
+    ["interface.shortDescription", iface?.shortDescription],
+    ["interface.longDescription", iface?.longDescription],
+  ];
+  if (openAiExt?.review !== undefined) {
+    collectNestedStrings(openAiExt.review, "review", fields);
+  }
+  return fields
+    .filter(([, val]) => typeof val === "string" && OPENAI_METADATA_FORBIDDEN_RE.test(val))
+    .map(([field, val]) => `${field} (${val.match(OPENAI_METADATA_FORBIDDEN_RE)?.[0]})`);
+}
+
 const errors = [];
 const checks = [];
 
@@ -279,6 +339,10 @@ if (codexMarketplace) {
     entry?.policy?.installation === "AVAILABLE" && entry?.policy?.authentication === "ON_INSTALL",
     ".agents/plugins/marketplace.json plugin policy is AVAILABLE / ON_INSTALL",
   );
+  expect(
+    OPENAI_INTERFACE_CATEGORIES.has(entry?.category),
+    `.agents/plugins/marketplace.json plugin category is valid OpenAI enum (${entry?.category ?? "missing"})`,
+  );
   for (const plugin of codexMarketplace.plugins ?? []) {
     const sourcePath = typeof plugin.source === "string" ? plugin.source : plugin.source?.path;
     assertDirectoryPathExists(
@@ -425,6 +489,67 @@ if (rootPlugin) {
       iface.shortDescription.length <= 30,
     `${pluginRelRoot}/plugin.json shortDescription <= 30 chars (${iface?.shortDescription?.length ?? 0})`,
   );
+  expect(
+    OPENAI_INTERFACE_CATEGORIES.has(iface?.category),
+    `${pluginRelRoot}/plugin.json interface.category is valid OpenAI enum (${iface?.category ?? "missing"})`,
+  );
+  const openAiMetadataHits = findOpenAiMetadataViolations(rootPlugin);
+  expect(
+    openAiMetadataHits.length === 0,
+    `${pluginRelRoot}/plugin.json metadata has zero third-party model/platform references (${openAiMetadataHits.join(", ") || "none"})`,
+  );
+  const openAiGuardSelfCheck = [
+    findOpenAiMetadataViolations({
+      extensions: { "com.openai": { interface: { shortDescription: "Videos for Codex." } } },
+    }),
+    findOpenAiMetadataViolations({
+      extensions: { "com.openai": { interface: { shortDescription: "Videos for OpenClaw." } } },
+    }),
+    findOpenAiMetadataViolations({
+      author: { name: "Nuva Lab (MiniMax)" },
+      extensions: { "com.openai": { interface: { developerName: "Nuva Lab (MiniMax)" } } },
+    }),
+    findOpenAiMetadataViolations({
+      extensions: {
+        "com.openai": {
+          review: {
+            test_cases: {
+              positive: [
+                {
+                  description: "Generate on fal.ai",
+                  prompt: "Generate a video on Nuva.",
+                  tools_triggered: "nuva_generate_video",
+                  expected_behavior: "Calls nuva_generate_video.",
+                  file_attachment_urls: ["https://example.com/codex/clip.mp4"],
+                },
+              ],
+              negative: [
+                {
+                  description: "Unrelated prompt",
+                  prompt: "Write a short haiku about autumn leaves falling in Kyoto.",
+                },
+                {
+                  description: "Optional negative field mention",
+                  prompt: "Explain TCP vs UDP.",
+                  expected_behavior: "Use Claude here instead.",
+                },
+              ],
+            },
+          },
+        },
+      },
+    }),
+  ];
+  expect(
+    openAiGuardSelfCheck[0].length === 1 &&
+      openAiGuardSelfCheck[1].length === 1 &&
+      openAiGuardSelfCheck[2].length === 2 &&
+      openAiGuardSelfCheck[3].length === 3 &&
+      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.positive[0].description")) &&
+      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.positive[0].file_attachment_urls[0]")) &&
+      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.negative[1].expected_behavior")),
+    "OpenAI metadata reference guard catches host/model references in interface, author, and all nested review.test_cases fields without false-positives on neutral words",
+  );
   expect(iface?.websiteURL === CANONICAL_PLATFORM_URL, `${pluginRelRoot}/plugin.json websiteURL matches canonical URL`);
   expect(
     typeof iface?.supportURL === "string" && iface.supportURL.startsWith("https://"),
@@ -447,6 +572,57 @@ if (rootPlugin) {
     rootPlugin.extensions?.["com.openai"]?.onboardingSkill,
     `${pluginRelRoot}/plugin.json onboardingSkill`,
   );
+
+  const expectedToolSet = new Set(EXPECTED_MCP_TOOLS);
+  const testCases = rootPlugin.extensions?.["com.openai"]?.review?.test_cases;
+  const positiveCases = testCases?.positive;
+  const negativeCases = testCases?.negative;
+  expect(
+    Array.isArray(positiveCases) && positiveCases.length === 5,
+    `${pluginRelRoot}/plugin.json extensions.com.openai.review.test_cases.positive has exactly 5 entries (${Array.isArray(positiveCases) ? positiveCases.length : 0})`,
+  );
+  if (Array.isArray(positiveCases)) {
+    positiveCases.forEach((tc, idx) => {
+      const validFields =
+        tc &&
+        typeof tc === "object" &&
+        !Array.isArray(tc) &&
+        isNonEmptyString(tc.description) &&
+        isNonEmptyString(tc.prompt) &&
+        isNonEmptyString(tc.tools_triggered) &&
+        isNonEmptyString(tc.expected_behavior);
+      expect(
+        Boolean(validFields),
+        `${pluginRelRoot}/plugin.json review.test_cases.positive[${idx}] has description, prompt, tools_triggered, expected_behavior`,
+      );
+      const triggeredTools = isNonEmptyString(tc?.tools_triggered)
+        ? tc.tools_triggered.split(",").map((t) => t.trim())
+        : [];
+      const unknownTools = triggeredTools.filter((t) => !expectedToolSet.has(t));
+      expect(
+        triggeredTools.length > 0 && unknownTools.length === 0,
+        `${pluginRelRoot}/plugin.json review.test_cases.positive[${idx}].tools_triggered lists valid MCP tools (${unknownTools.map((t) => t || "<empty>").join(", ") || triggeredTools.join(", ") || "none"})`,
+      );
+    });
+  }
+  expect(
+    Array.isArray(negativeCases) && negativeCases.length === 3,
+    `${pluginRelRoot}/plugin.json extensions.com.openai.review.test_cases.negative has exactly 3 entries (${Array.isArray(negativeCases) ? negativeCases.length : 0})`,
+  );
+  if (Array.isArray(negativeCases)) {
+    negativeCases.forEach((tc, idx) => {
+      const validFields =
+        tc &&
+        typeof tc === "object" &&
+        !Array.isArray(tc) &&
+        isNonEmptyString(tc.description) &&
+        isNonEmptyString(tc.prompt);
+      expect(
+        Boolean(validFields),
+        `${pluginRelRoot}/plugin.json review.test_cases.negative[${idx}] has description and prompt`,
+      );
+    });
+  }
 }
 
 const rootMcp = readJson(pluginRoot, "mcp.json", pluginRelRoot);
@@ -711,6 +887,21 @@ try {
   );
   expect(packagedAuth?.client?.mode === "dcr", "OpenAI ZIP mcp.json OAuth client mode is dcr");
   expect(packagedAuth?.resource === CANONICAL_MCP_URL, "OpenAI ZIP mcp.json OAuth resource matches MCP URL");
+
+  const packagedPluginBuf = zipEntries.get("plugin.json");
+  const packagedPlugin = packagedPluginBuf ? JSON.parse(packagedPluginBuf.toString("utf8")) : null;
+  const packagedTestCases = packagedPlugin?.extensions?.["com.openai"]?.review?.test_cases;
+  expect(
+    Array.isArray(packagedTestCases?.positive) &&
+      packagedTestCases.positive.length === 5 &&
+      Array.isArray(packagedTestCases?.negative) &&
+      packagedTestCases.negative.length === 3,
+    "OpenAI ZIP plugin.json includes exactly 5 positive and 3 negative review test cases",
+  );
+  expect(
+    findOpenAiMetadataViolations(packagedPlugin).length === 0,
+    "OpenAI ZIP plugin.json has zero third-party model/platform references",
+  );
 
   // Verify CLI rejects missing/empty --plugin value without writing an output ZIP
   const badZipPath = path.join(tmpDir, "should-not-exist.zip");

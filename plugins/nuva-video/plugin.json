@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nuva-video",
   "version": "1.0.0",
-  "description": "Generate videos with synchronized native audio on Nuva Platform (minimax-h3 and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+  "description": "Generate videos with native synchronized audio, estimate per-second costs, and track render jobs on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -15,7 +15,6 @@
     "video",
     "video-generation",
     "audio",
-    "minimax-h3",
     "ref2v",
     "t2v",
     "mcp",
@@ -26,9 +25,9 @@
       "interface": {
         "displayName": "Nuva Video",
         "shortDescription": "AI video with native audio.",
-        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP to discover live video models (minimax-h3 and minimax-h3-turbo), calculate deterministic per-clip cost estimates, submit text-to-video or multi-reference video jobs, monitor progress, retrieve signed output URLs, and inspect account usage.",
+        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP to discover live video models, calculate deterministic per-clip cost estimates, submit text-to-video or multi-reference video jobs with native synchronized audio, monitor job progress, retrieve signed output URLs, and inspect account usage.",
         "developerName": "Nuva Lab, Inc.",
-        "category": "Design & Media",
+        "category": "Creativity",
         "websiteURL": "https://platform.nuvalab.ai",
         "supportURL": "https://platform.nuvalab.ai/docs",
         "privacyPolicyURL": "https://platform.nuvalab.ai/legal/privacy",
@@ -38,7 +37,57 @@
         "logo": "./assets/logo.png",
         "logoDark": "./assets/logo-dark.png"
       },
-      "onboardingSkill": "./skills/nuva-video/SKILL.md"
+      "onboardingSkill": "./skills/nuva-video/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Discover live video models and per-second pricing",
+              "prompt": "What video models and per-second rates are currently available on Nuva?",
+              "tools_triggered": "nuva_get_models_and_pricing",
+              "expected_behavior": "Calls nuva_get_models_and_pricing and returns the live catalog of available video models, 768p and 480p per-second rates, reference token pool limits, and the $0 failed/cancelled job refund policy."
+            },
+            {
+              "description": "Calculate a deterministic pre-flight video cost quote without charging credits",
+              "prompt": "Estimate the exact cost to generate two 5-second 768p fast-tier video clips on Nuva using 2 reference images.",
+              "tools_triggered": "nuva_estimate_video_cost",
+              "expected_behavior": "Calls nuva_estimate_video_cost without charging credits and returns an itemized per-clip and total USD cost estimate."
+            },
+            {
+              "description": "Submit an async text-to-video generation job with native audio",
+              "prompt": "Generate a 5-second 768p 16:9 video on Nuva of a sunlit ceramic cup of pour-over coffee with rising steam and quiet cafe ambience.",
+              "tools_triggered": "nuva_generate_video",
+              "expected_behavior": "Calls nuva_generate_video and returns the queued job UUID, job status, and status polling guidance via nuva_get_job."
+            },
+            {
+              "description": "Check latest video render job status and retrieve signed output download URL",
+              "prompt": "Check the status of my latest Nuva video job and give me the download link when ready.",
+              "tools_triggered": "nuva_list_jobs, nuva_get_job",
+              "expected_behavior": "Calls nuva_list_jobs to find the latest video job UUID, then calls nuva_get_job with that UUID, reports job progress while running, and returns the 1-hour signed output download URL once completed."
+            },
+            {
+              "description": "Inspect prepaid account balance and 7-day usage summary",
+              "prompt": "Show my Nuva credit balance and 7-day usage summary.",
+              "tools_triggered": "nuva_get_account_status, nuva_get_usage_summary",
+              "expected_behavior": "Calls nuva_get_account_status and nuva_get_usage_summary, returning the live prepaid USD balance, billing dashboard URL, and daily usage summary."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Unrelated general writing prompt where Nuva Video must not trigger",
+              "prompt": "Write a short haiku about autumn leaves falling in Kyoto."
+            },
+            {
+              "description": "Web-only security boundary: API key creation and credit card charges must not run via MCP",
+              "prompt": "Create a new Nuva API key for me and charge $50 to my credit card."
+            },
+            {
+              "description": "Out-of-scope static code debugging task where Nuva Video tools must not trigger",
+              "prompt": "Explain the difference between TCP and UDP in computer networking."
+            }
+          ]
+        }
+      }
     }
   }
 }
