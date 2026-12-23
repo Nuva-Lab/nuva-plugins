@@ -783,8 +783,13 @@ if (fs.existsSync(skillPath)) {
     `SKILL.md contains zero unknown/phantom nuva_* tool names (${unknownSkillTools.join(", ") || "none"})`,
   );
   expect(
-    skillText.includes("minimax-h3") && skillText.includes("minimax-h3-turbo"),
-    "SKILL.md lists live public models (minimax-h3, minimax-h3-turbo)",
+    /\bminimax-h3\b(?!-)/.test(skillText) &&
+      /\bminimax-h3-flash\b/.test(skillText) &&
+      /\bminimax-h3-turbo\b/.test(skillText) &&
+      skillText.includes("first_frame_file_id") &&
+      skillText.includes("last_frame_file_id") &&
+      skillText.includes("2026-12-05.v1"),
+    "SKILL.md lists live public models (minimax-h3, minimax-h3-flash, minimax-h3-turbo), FL2V frame fields, and 2026-12-05.v1 pricing",
   );
   expect(
     skillText.includes("https://platform.nuvalab.ai/SKILL.md"),

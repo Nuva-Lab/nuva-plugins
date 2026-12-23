@@ -7,15 +7,15 @@
     "url": "https://platform.nuvalab.ai"
   },
   "metadata": {
-    "description": "Official Nuva Lab plugins for Nuva Platform, including AI video generation with synchronized native audio.",
-    "version": "1.0.0"
+    "description": "Official Nuva Lab plugins for Nuva Platform, including AI and marketing video generation with synchronized native audio.",
+    "version": "1.1.0"
   },
   "plugins": [
     {
       "name": "nuva-video",
       "source": "./plugins/nuva-video",
-      "description": "Generate videos with synchronized native audio on Nuva Platform (minimax-h3 and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
-      "version": "1.0.0",
+      "description": "Generate on-brand ad videos, product demos, campaign takes, and AI video clips with synchronized native audio on Nuva Platform (minimax-h3, minimax-h3-flash, and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+      "version": "1.1.0",
       "author": {
         "name": "Nuva Lab, Inc.",
         "email": "support@nuvalab.ai",
@@ -28,8 +28,13 @@
       "keywords": [
         "video",
         "video-generation",
+        "marketing",
+        "advertising",
+        "product-video",
+        "ugc",
         "audio",
         "minimax-h3",
+        "fl2v",
         "ref2v",
         "t2v",
         "mcp",

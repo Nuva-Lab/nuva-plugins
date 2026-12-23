@@ -22,7 +22,7 @@ codex plugin add nuva-video@nuva-lab
 
 | Plugin | Directory | MCP Endpoint | Summary |
 |---|---|---|---|
-| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Generate 5–15 second videos with synchronized native audio (`minimax-h3` and `minimax-h3-turbo`) from text (`t2v`) or reference media (`ref2v`), estimate clip costs deterministically, monitor async jobs, and inspect usage. |
+| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Generate 5–15 second on-brand ad videos, product demos, UGC hooks, campaign takes, and AI video clips with synchronized native audio (`minimax-h3`, `minimax-h3-flash`, and `minimax-h3-turbo`) from text (`t2v`), start/end frames (`fl2v`), or multi-reference media (`ref2v`), estimate clip and batch costs deterministically, monitor async jobs, and inspect usage. |
 
 See [`plugins/nuva-video/README.md`](./plugins/nuva-video/README.md) for direct Remote MCP setup (Claude Code, Codex, Cursor), ClawHub / OpenClaw skill usage, Official MCP Registry metadata, REST API examples, and the complete tool and pricing reference.
 

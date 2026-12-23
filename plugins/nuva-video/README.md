@@ -1,6 +1,6 @@
 # Nuva Video Plugin (`nuva-video`)
 
-Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Generate 5–15 second videos with synchronized native audio (`minimax-h3` and `minimax-h3-turbo`) from text (`t2v`) or reference media (`ref2v`), estimate costs deterministically before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
+Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Generate 5–15 second on-brand ad videos, product demos, UGC hooks, campaign takes, and AI video clips with synchronized native audio (`minimax-h3`, `minimax-h3-flash`, and `minimax-h3-turbo`) from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`), estimate single or batch costs deterministically before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
 
 ## Installation
 
@@ -52,7 +52,7 @@ Install from the Cursor Plugin Marketplace (`.cursor-plugin/plugin.json`) or add
 
 ### OpenClaw / ClawHub
 
-Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.0.0`.
+Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.1.0`.
 
 ### Official MCP Registry
 
@@ -64,10 +64,11 @@ Create a `nuva_sk_live_*` key at `https://platform.nuvalab.ai/dashboard/keys` an
 
 ```bash
 export NUVA_API_KEY="nuva_sk_live_..."
+IDEMPOTENCY_KEY="$(uuidgen)" # reuse this UUID and body when retrying the same take
 curl -X POST "https://api.nuvalab.ai/v1/videos" \
   -H "Authorization: Bearer $NUVA_API_KEY" \
   -H "Content-Type: application/json" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: $IDEMPOTENCY_KEY" \
   -d '{
     "model": "minimax-h3",
     "prompt": "Morning light across a quiet ceramic studio, slow dolly shot as a potter shapes a bowl with soft wheel hum.",
@@ -88,8 +89,8 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
 | Tool | Purpose |
 |---|---|
 | `nuva_get_models_and_pricing` | Fetch live public models, capabilities, rates, and quotas |
-| `nuva_estimate_video_cost` | Calculate deterministic micro-USD cost estimates before generating |
-| `nuva_generate_video` | Submit an async `minimax-h3` or `minimax-h3-turbo` video job |
+| `nuva_estimate_video_cost` | Deterministically estimate micro-USD media-unit costs before generating single or batch takes |
+| `nuva_generate_video` | Submit an async `minimax-h3`, `minimax-h3-flash`, or `minimax-h3-turbo` video job (`t2v`, `fl2v`, or `ref2v`) |
 | `nuva_get_job` | Inspect job status, progress, ETA, error diagnostics, and signed output URLs |
 | `nuva_list_jobs` | List async jobs with status/model filters and cursor pagination |
 | `nuva_cancel_job` | Cancel a queued or running job (100% credit hold release once `cancelled`) |
@@ -98,14 +99,15 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
 | `nuva_get_usage_summary` | Query daily usage and USD spend by model (1–90 days) |
 | `nuva_get_api_guide` | Retrieve curl, TypeScript, and Python REST API integration guides |
 
-## Public Video Models & Pricing
+## Public Video Models & Pricing (`pricing_version: "2026-12-05.v1"`)
 
-| Model | `768p` (Default) | `480p` | Free Reference Pool | Excess Reference Rate |
+| Model | `768p` (Default) | `480p` | Extra Ref Image (`6–9`) | FL2V & Reference Billing |
 |---|---|---|---|---|
-| `minimax-h3` (default) | `$0.068/s` (`$0.34` / 5s) | `$0.040/s` (`$0.20` / 5s) | 4,096 tokens | `$0.017 / 1K tokens` |
-| `minimax-h3-turbo` | `$0.036/s` (`$0.18` / 5s) | `$0.020/s` (`$0.10` / 5s) | 4,096 tokens | `$0.0085 / 1K tokens` |
+| `minimax-h3` (default) | `$0.068/s` (`$0.34` / 5s) | `$0.032/s` (`$0.16` / 5s) | `$0.035` (`768p`) · `$0.030` (`480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
+| `minimax-h3-flash` | `$0.038/s` (`$0.19` / 5s) | `$0.020/s` (`$0.10` / 5s) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
+| `minimax-h3-turbo` | `$0.038/s` (`$0.19` / 5s) | `$0.020/s` (`$0.10` / 5s) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
 
-Failed and cancelled renders incur `$0` charge; 100% of held prepaid credits release automatically once status reaches `failed` or `cancelled`.
+All three models support `t2v`, start/end frame `fl2v` (`first_frame_file_id` + optional `last_frame_file_id`, mutually exclusive with reference media), and multi-reference `ref2v`. Failed and cancelled renders incur `$0` charge; 100% of held prepaid credits release automatically once status reaches `failed` or `cancelled`.
 
 ## Privacy, Legal & Links
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nuva-video",
-  "version": "1.0.0",
-  "description": "Generate videos with native synchronized audio, estimate per-second costs, and track render jobs on Nuva Platform.",
+  "version": "1.1.0",
+  "description": "Generate on-brand ad videos, product demos, campaign takes, and AI video clips with native synchronized audio, multi-reference consistency, and pre-flight cost estimates on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -14,7 +14,13 @@
   "keywords": [
     "video",
     "video-generation",
+    "marketing",
+    "advertising",
+    "product-video",
+    "ugc",
+    "creative",
     "audio",
+    "fl2v",
     "ref2v",
     "t2v",
     "mcp",
@@ -24,8 +30,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Nuva Video",
-        "shortDescription": "AI video with native audio.",
-        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP to discover live video models, calculate deterministic per-clip cost estimates, submit text-to-video or multi-reference video jobs with native synchronized audio, monitor job progress, retrieve signed output URLs, and inspect account usage.",
+        "shortDescription": "AI video & ads with audio.",
+        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP for both creative/marketing teams and developer workflows. Produce on-brand ad videos, product demos, UGC hooks, and campaign takes, or run text-to-video and multi-reference video jobs with product, character, motion, and audio references plus native synchronized speech, sound effects, and music. Discover live video models, calculate pre-flight per-clip and batch cost estimates, monitor render progress, retrieve signed output URLs, and inspect account usage.",
         "developerName": "Nuva Lab, Inc.",
         "category": "Creativity",
         "websiteURL": "https://platform.nuvalab.ai",
@@ -45,19 +51,19 @@
               "description": "Discover live video models and per-second pricing",
               "prompt": "What video models and per-second rates are currently available on Nuva?",
               "tools_triggered": "nuva_get_models_and_pricing",
-              "expected_behavior": "Calls nuva_get_models_and_pricing and returns the live catalog of available video models, 768p and 480p per-second rates, reference token pool limits, and the $0 failed/cancelled job refund policy."
+              "expected_behavior": "Calls nuva_get_models_and_pricing and returns the live catalog of available video models, 768p and 480p per-second rates, media-unit reference and FL2V billing, and the $0 failed/cancelled job refund policy."
             },
             {
-              "description": "Calculate a deterministic pre-flight video cost quote without charging credits",
-              "prompt": "Estimate the exact cost to generate two 5-second 768p fast-tier video clips on Nuva using 2 reference images.",
+              "description": "Estimate pre-flight cost for a multi-take social ad batch using product and character reference images without charging credits",
+              "prompt": "Estimate the cost on Nuva to generate three 5-second 768p vertical 9:16 social ad takes on the fast tier using 2 product and character reference images.",
               "tools_triggered": "nuva_estimate_video_cost",
-              "expected_behavior": "Calls nuva_estimate_video_cost without charging credits and returns an itemized per-clip and total USD cost estimate."
+              "expected_behavior": "Calls nuva_estimate_video_cost without charging credits and returns an itemized per-take and total USD cost estimate including media-unit reference pricing."
             },
             {
-              "description": "Submit an async text-to-video generation job with native audio",
-              "prompt": "Generate a 5-second 768p 16:9 video on Nuva of a sunlit ceramic cup of pour-over coffee with rising steam and quiet cafe ambience.",
-              "tools_triggered": "nuva_generate_video",
-              "expected_behavior": "Calls nuva_generate_video and returns the queued job UUID, job status, and status polling guidance via nuva_get_job."
+              "description": "Check uploaded reference images and submit a 5-second 9:16 vertical product ad take with synced voiceover and native audio",
+              "prompt": "Check my uploaded Nuva reference images first, then generate a 5-second 768p 9:16 vertical product ad take for a matte-glass vitamin C serum bottle on sunlit travertine stone with an upbeat spoken hook ('Glow starts in five seconds') and crisp studio ambience (use an uploaded product image as <Picture 1> if available, otherwise generate directly from the brief).",
+              "tools_triggered": "nuva_list_files, nuva_generate_video",
+              "expected_behavior": "Calls nuva_list_files to inspect existing uploaded reference images, then calls nuva_generate_video with 9:16 aspect ratio, 768p resolution, 5-second duration, and native audio enabled, returning the queued job UUID, status, and nuva_get_job polling guidance."
             },
             {
               "description": "Check latest video render job status and retrieve signed output download URL",
