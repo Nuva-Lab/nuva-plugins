@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "ai.nuvalab/nuva-video",
   "title": "Nuva Video",
-  "description": "Generate ad, product, and AI videos with synchronized native audio on Nuva Platform via OAuth MCP.",
-  "version": "1.1.0",
+  "description": "Cost-optimized, lossless multi-model video inference on Nuva Platform via OAuth MCP.",
+  "version": "1.2.0",
   "websiteUrl": "https://platform.nuvalab.ai",
   "icons": [
     {

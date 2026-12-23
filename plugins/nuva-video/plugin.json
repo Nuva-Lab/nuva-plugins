@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nuva-video",
-  "version": "1.1.0",
-  "description": "Generate on-brand ad videos, product demos, campaign takes, and AI video clips with native synchronized audio, multi-reference consistency, and pre-flight cost estimates on Nuva Platform.",
+  "version": "1.2.0",
+  "description": "Cost-optimized, lossless video inference API via OAuth 2.1 Remote MCP — generate T2V, FL2V, and multi-reference videos with synchronized audio, live model discovery, and pre-flight cost quotes on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -14,15 +14,14 @@
   "keywords": [
     "video",
     "video-generation",
-    "marketing",
-    "advertising",
-    "product-video",
-    "ugc",
-    "creative",
-    "audio",
+    "video-inference",
+    "lossless",
     "fl2v",
     "ref2v",
     "t2v",
+    "audio",
+    "marketing",
+    "advertising",
     "mcp",
     "nuva"
   ],
@@ -31,7 +30,7 @@
       "interface": {
         "displayName": "Nuva Video",
         "shortDescription": "AI video & ads with audio.",
-        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP for both creative/marketing teams and developer workflows. Produce on-brand ad videos, product demos, UGC hooks, and campaign takes, or run text-to-video and multi-reference video jobs with product, character, motion, and audio references plus native synchronized speech, sound effects, and music. Discover live video models, calculate pre-flight per-clip and batch cost estimates, monitor render progress, retrieve signed output URLs, and inspect account usage.",
+        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP for cost-optimized, lossless multi-model video inference. Produce on-brand ad videos, product demos, UGC hooks, and campaign takes from text (t2v), start/end frames (fl2v), or multi-reference product, character, motion, and audio assets (ref2v) with synchronized native speech, sound effects, and music. Discover live video models and capabilities, calculate pre-flight per-clip and batch cost estimates, monitor render progress, retrieve signed output URLs, and inspect account usage.",
         "developerName": "Nuva Lab, Inc.",
         "category": "Creativity",
         "websiteURL": "https://platform.nuvalab.ai",
@@ -48,16 +47,16 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Discover live video models and per-second pricing",
-              "prompt": "What video models and per-second rates are currently available on Nuva?",
+              "description": "Discover live video models, capabilities, and pricing",
+              "prompt": "What video models, capabilities, and rates are currently available on Nuva?",
               "tools_triggered": "nuva_get_models_and_pricing",
-              "expected_behavior": "Calls nuva_get_models_and_pricing and returns the live catalog of available video models, 768p and 480p per-second rates, media-unit reference and FL2V billing, and the $0 failed/cancelled job refund policy."
+              "expected_behavior": "Calls nuva_get_models_and_pricing and returns the live catalog of available video models, per-model capabilities and limits, current billing rules, and the $0 failed/cancelled job refund policy."
             },
             {
               "description": "Estimate pre-flight cost for a multi-take social ad batch using product and character reference images without charging credits",
               "prompt": "Estimate the cost on Nuva to generate three 5-second 768p vertical 9:16 social ad takes on the fast tier using 2 product and character reference images.",
               "tools_triggered": "nuva_estimate_video_cost",
-              "expected_behavior": "Calls nuva_estimate_video_cost without charging credits and returns an itemized per-take and total USD cost estimate including media-unit reference pricing."
+              "expected_behavior": "Calls nuva_estimate_video_cost without charging credits and returns an itemized per-take and total USD cost estimate."
             },
             {
               "description": "Check uploaded reference images and submit a 5-second 9:16 vertical product ad take with synced voiceover and native audio",

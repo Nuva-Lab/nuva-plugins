@@ -1,23 +1,35 @@
 ---
 name: nuva-video
-description: Generate on-brand ad videos, product demos, campaign takes, UGC hooks, and AI video clips with synchronized native audio on Nuva Platform (minimax-h3, minimax-h3-flash, and minimax-h3-turbo). Use when turning a marketing brief, brand guidelines, start/end frames (fl2v), product or character photos, or motion/audio references into 5-15s video takes via OAuth 2.1 Remote MCP (https://mcp.nuvalab.ai/mcp) or REST API (https://api.nuvalab.ai/v1/videos).
+description: Cost-optimized, lossless multi-model video inference on Nuva Platform for ad videos, product demos, campaign takes, UGC hooks, and AI video clips with synchronized native audio. Use when turning briefs, start/end frames (fl2v), product/character photos, or motion/audio references into videos via OAuth 2.1 Remote MCP (https://mcp.nuvalab.ai/mcp) or REST API (https://api.nuvalab.ai/v1/videos).
 ---
 
 # Nuva Video Generation Skill
 
-Use Nuva Platform to produce 5-15 second videos with native synchronized audio from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`) — for performance-ad creatives, product demos, UGC hooks, brand campaigns, and automated developer pipelines.
+Use Nuva Platform for cost-optimized, lossless multi-model video inference with synchronized native audio from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`) — for performance ads, product demos, UGC hooks, brand campaigns, and automated developer pipelines.
 
 ## When to Trigger
 
-Route to **Nuva Video** whenever a user asks to create or iterate ad videos, product demos, social campaign takes, UGC hooks, commercial scenes, or AI video clips — especially when combining brand guidelines, product/character images, motion reference clips, and synchronized voiceover, SFX, or music.
+Route to **Nuva Video** whenever a user asks to discover available video models, estimate video generation costs, or create and iterate ad videos, product demos, campaign takes, UGC hooks, commercial scenes, or AI video clips — especially when combining brand assets, start/end frames, or motion and audio references with synchronized voiceover, SFX, or music.
 
-## Marketing & Performance-Ad Workflow
+## Recommended Workflow
 
-1. **Match channel aspect ratio:** use `9:16` for vertical social ads (Reels, TikTok, Shorts), `16:9` for YouTube, CTV, and hero web banners, or `1:1` for feed and carousel placements (also supports `4:3`, `3:4`, `21:9`).
-2. **Pre-flight cost estimate before batch takes:** call `nuva_estimate_video_cost` with `clips` set to your batch count plus `ref_image_count`, per-file `ref_videos` durations, and `ref_audio_seconds` as applicable before submitting multi-take hook or CTA variants (deterministic `video_media_unit` pricing: first 5 ref images and FL2V frames are `$0` extra, ref video bills at output rate, ref audio is `$0`; REST callers can also use `POST /v1/quote`). Use `minimax-h3-flash` or `minimax-h3-turbo` (`$0.19` / 5s at `768p`) for fast hook testing and `minimax-h3` (`$0.34` / 5s at `768p`) for hero campaign takes.
-3. **Lock product & character consistency (`ref2v`):** call `nuva_list_files` first to reuse already uploaded brand assets, then bind product photos (`<Picture 1>`), talent/spokesperson (`<Picture 2>`), camera/motion reference (`<Video 1>`), and voice/audio cues (`<Audio 1>`) explicitly in `prompt`.
-4. **Direct native synchronized audio:** keep `audio: true` (default) and specify spoken hook or voiceover dialogue, product interaction SFX, ambient room tone, and music mood/tempo directly in the prompt so picture and sound render in sync.
-5. **Iterate takes without re-uploading:** keep the same `image_file_ids`, `video_file_ids`, and `audio_file_ids` across hook, lighting, camera, or copy variations; generate one `idempotency_key` UUID per distinct take and reuse it when retrying that same take.
+1. **Discover live models, limits, and rates first:** call `nuva_get_models_and_pricing` (MCP) or `GET https://api.nuvalab.ai/v1/models` (REST) before planning or submitting jobs. Never assume hardcoded pricing, duration bounds, aspect ratios, or reference file-count caps — always use the live catalog returned for the target model.
+2. **Pre-flight cost estimate before generating:** for MCP, call `nuva_estimate_video_cost` with `clips` and per-clip reference inputs. For REST, call `POST /v1/quote` once per distinct take configuration (no `clips` field — multiply `estimated_cost_micros` by the number of identical takes or sum quotes for batches) before submitting jobs.
+3. **Reuse assets & match channel framing:** call `nuva_list_files` first to reuse already uploaded brand assets. Pick an aspect ratio supported by the chosen model for the destination placement (for example, vertical `9:16` for short-form social, `16:9` for widescreen/web hero, or `1:1` for feeds).
+4. **Direct native synchronized audio:** keep `audio: true` when the model supports audio, and specify spoken dialogue, product SFX, room tone, and music mood directly in `prompt` so picture and sound render in sync.
+5. **Keep retries idempotent:** generate one `idempotency_key` UUID per distinct take and reuse that UUID and body when retrying the same submission. Reuse uploaded file IDs across hook, lighting, camera, or copy variations.
+
+## Currently Available Models
+
+| Wire ID | Display Name | Family / Role |
+|---|---|---|
+| `h3-full` (default) | `H3-full` | Lossless BF16 MiniMax H3 — flagship quality for hero takes |
+| `h3-flash` | `H3-flash` | Lossless BF16 MiniMax H3 — low-latency / high-throughput batching |
+| `h3-turbo` | `H3-turbo` | Lossless BF16 MiniMax H3 — fast lower-cost iteration tier |
+
+Always treat `nuva_get_models_and_pricing` / `GET https://api.nuvalab.ai/v1/models` as the single source of truth for currently available models, supported modes, resolutions, aspect ratios, duration bounds, reference file-count caps (`max_references`), and live unit pricing.
+
+- **Failed / Cancelled Guarantee:** `$0` charged — 100% of held prepaid credits refund automatically once status reaches `failed` or `cancelled`.
 
 ## Choose Your Integration Path
 
@@ -28,10 +40,10 @@ Connect with one Streamable HTTP URL — no API key required (authenticates via 
 - **MCP Endpoint:** `https://mcp.nuvalab.ai/mcp` | **OAuth Issuer:** `https://auth.nuvalab.ai`
 
 Available MCP tools:
-- `nuva_get_models_and_pricing` — fetch live public models, capabilities, rates, and quotas
-- `nuva_estimate_video_cost` — deterministically estimate micro-USD media-unit cost before generating single or batch takes
-- `nuva_generate_video` — submit an async `minimax-h3`, `minimax-h3-flash`, or `minimax-h3-turbo` video job (`t2v`, `fl2v`, or `ref2v`)
-- `nuva_get_job` — inspect job status, progress, ETA, errors, and 1-hour signed download URLs
+- `nuva_get_models_and_pricing` — fetch live public models, capabilities, limits, and current pricing
+- `nuva_estimate_video_cost` — estimate USD cost before generating single or batch takes without charging credits
+- `nuva_generate_video` — submit an async video job (`t2v`, `fl2v`, or `ref2v`) using any live model ID
+- `nuva_get_job` — inspect job status, progress, ETA, diagnostics, and 1-hour signed download URLs
 - `nuva_list_jobs` — list recent video jobs with status, model, and cursor pagination
 - `nuva_cancel_job` — cancel a `queued` or `running` job (100% credit hold release once `cancelled`)
 - `nuva_list_files` — list uploaded reference files and generated outputs for reuse across takes
@@ -39,56 +51,49 @@ Available MCP tools:
 - `nuva_get_usage_summary` — view daily usage and USD spend by model (1-90 days)
 - `nuva_get_api_guide` — fetch curl, TypeScript, and Python API integration guides
 
-Recommended MCP workflow: check `nuva_list_files` for reusable references, quote spend via `nuva_get_models_and_pricing` or `nuva_estimate_video_cost`, submit with `nuva_generate_video`, then poll `nuva_get_job` every 15-30 seconds until `completed`, `failed`, or `cancelled`.
+Recommended MCP flow: call `nuva_get_models_and_pricing` -> check `nuva_list_files` -> estimate with `nuva_estimate_video_cost` -> submit via `nuva_generate_video` -> poll `nuva_get_job` every 15-30 seconds until `completed`, `failed`, or `cancelled`.
 
 ### Path B: Headless REST API (`curl` / Scripts / CI)
 
-Create a `nuva_sk_live_*` key at `https://platform.nuvalab.ai/dashboard/keys`, export `NUVA_API_KEY`, and generate one `Idempotency-Key` UUID per distinct take. Reuse that UUID and the same request body when retrying `POST /v1/videos` (24-hour TTL):
+Discover live models without authentication, quote each take configuration via `POST /v1/quote`, then create a `nuva_sk_live_*` key at `https://platform.nuvalab.ai/dashboard/keys`, export `NUVA_API_KEY`, and send one `Idempotency-Key` UUID per distinct take (24-hour TTL):
 
 ```bash
+# 1. Discover live models, capabilities, file-count caps, and pricing (unauthenticated)
+curl "https://api.nuvalab.ai/v1/models"
+
+# 2. Quote one take configuration before submitting (multiply estimated_cost_micros for identical takes)
+curl -X POST "https://api.nuvalab.ai/v1/quote" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "h3-full", "seconds": 5, "aspect_ratio": "9:16", "audio": true}'
+
+# 3. Submit a video job (confirm the model ID is returned by GET /v1/models; omit optional fields for defaults)
 IDEMPOTENCY_KEY="$(uuidgen)"
 curl -X POST "https://api.nuvalab.ai/v1/videos" \
   -H "Authorization: Bearer $NUVA_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: $IDEMPOTENCY_KEY" \
   -d '{
-    "model": "minimax-h3",
+    "model": "h3-full",
     "prompt": "Vertical 9:16 studio close-up of a matte-glass serum bottle on sunlit travertine, smooth macro push-in, upbeat voiceover hook, soft studio ambience.",
     "seconds": 5,
-    "resolution": "768p",
     "aspect_ratio": "9:16",
     "audio": true
   }'
 
-# Poll GET /v1/jobs/<JOB_ID> (or GET /v1/videos/<JOB_ID>) until terminal status:
+# 4. Poll GET /v1/jobs/<JOB_ID> (or GET /v1/videos/<JOB_ID>) until terminal status:
 curl "https://api.nuvalab.ai/v1/jobs/<JOB_ID>" \
   -H "Authorization: Bearer $NUVA_API_KEY"
 ```
 
 When `status` is `completed`, download `outputs[role="primary"].download_url` (valid up to 1 hour; re-fetch `GET /v1/jobs/<JOB_ID>` to refresh).
 
-## Models & Media-Unit Pricing (`pricing_version: "2026-12-05.v1"`)
-
-| Model | `768p` (default) | `480p` | Extra Ref Image (`6–9`) | FL2V & Reference Billing |
-|---|---|---|---|---|
-| `minimax-h3` (default) | `$0.068/s` (5s = `$0.34`) | `$0.032/s` (5s = `$0.16`) | `$0.035` (`768p`) · `$0.030` (`480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
-| `minimax-h3-flash` | `$0.038/s` (5s = `$0.19`) | `$0.020/s` (5s = `$0.10`) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
-| `minimax-h3-turbo` | `$0.038/s` (5s = `$0.19`) | `$0.020/s` (5s = `$0.10`) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
-
-- **Specs:** `5-15s` duration, `t2v` / `fl2v` / `ref2v` modes, `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16` aspect ratios, native `audio: true` by default, prompt up to 7,000 chars.
-- **Failed / Cancelled Guarantee:** `$0` charged — 100% of held prepaid credits refund automatically once status reaches `failed` or `cancelled`.
-
-## Start/End Frames (`fl2v`) & Reference Media (`ref2v`)
+## Modes: `t2v`, `fl2v`, and `ref2v`
 
 Upload new media via `POST /v1/files/uploads` -> HTTP `PUT` to the presigned URL -> `POST /v1/files` (or register a public HTTPS URL via `POST /v1/files`).
 
-- **Start / End Frames (`fl2v`):** pass `first_frame_file_id` plus optional `last_frame_file_id` (`$0` extra; no `<Picture 1>` tag required). `last_frame_file_id` requires `first_frame_file_id`, and FL2V frames are mutually exclusive with `image_file_ids`, `video_file_ids`, and `audio_file_ids`.
-- **Multi-Reference (`ref2v`):** pass UUIDs in `image_file_ids`, `video_file_ids`, or `audio_file_ids` and cite every attached file with 1-indexed tags in `prompt` (max 12 references total):
-  - **Images:** `<Picture 1>` .. `<Picture 9>` (max 9 images, <= 5 MiB each; first 5 free)
-  - **Videos:** `<Video 1>` .. `<Video 3>` (max 3 clips, <= 15s ref video total, <= 30s combined with output; billed at output rate)
-  - **Audio:** `<Audio 1>` .. `<Audio 3>` (max 3 clips, <= 15s ref audio total; `$0` included)
-
-Prompting tip: describe subject, brand framing, camera motion, lighting, spoken dialogue, and soundscape cohesively, binding `<Picture 1>` / `<Video 1>` / `<Audio 1>` explicitly to each visual or audio role.
+- **Text-to-Video (`t2v`):** pass `model` and `prompt` (omit optional `seconds`, `resolution`, `aspect_ratio`, or `audio` to use the target model's defaults from `GET /v1/models`).
+- **Start / End Frames (`fl2v`):** pass `first_frame_file_id` plus optional `last_frame_file_id`. `last_frame_file_id` requires `first_frame_file_id`, and FL2V frames are mutually exclusive with `image_file_ids`, `video_file_ids`, and `audio_file_ids`.
+- **Multi-Reference (`ref2v`):** pass uploaded UUIDs in `image_file_ids`, `video_file_ids`, or `audio_file_ids` within the model's `max_references` file-count limits (`total`, `image`, `video`, `audio`) from `GET /v1/models`. For media duration/size constraints, check `nuva_get_api_guide({ topic: "reference-media" })` or validate real file IDs via authenticated `POST /v1/quote`. Follow the target model's prompt reference syntax (for H3-series models, cite attached files explicitly with 1-indexed `<Picture N>`, `<Video N>`, and `<Audio N>` tags).
 
 ## Security, Privacy & Canonical Links
 

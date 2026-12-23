@@ -1,8 +1,8 @@
 {
   "name": "nuva-video",
   "displayName": "Nuva Video",
-  "version": "1.1.0",
-  "description": "Generate on-brand ad videos, product demos, campaign takes, and AI video clips with synchronized native audio on Nuva Platform (minimax-h3, minimax-h3-flash, and minimax-h3-turbo) via OAuth 2.1 Remote MCP or REST API.",
+  "version": "1.2.0",
+  "description": "Cost-optimized, lossless video inference API via OAuth 2.1 Remote MCP — generate T2V, FL2V, and multi-reference videos with synchronized audio, live model discovery, and pre-flight cost quotes on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -14,15 +14,14 @@
   "keywords": [
     "video",
     "video-generation",
-    "marketing",
-    "advertising",
-    "product-video",
-    "ugc",
-    "audio",
-    "minimax-h3",
+    "video-inference",
+    "lossless",
     "fl2v",
     "ref2v",
     "t2v",
+    "audio",
+    "marketing",
+    "advertising",
     "mcp",
     "nuva"
   ],

@@ -1,6 +1,6 @@
 # Nuva Video Plugin (`nuva-video`)
 
-Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Generate 5–15 second on-brand ad videos, product demos, UGC hooks, campaign takes, and AI video clips with synchronized native audio (`minimax-h3`, `minimax-h3-flash`, and `minimax-h3-turbo`) from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`), estimate single or batch costs deterministically before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
+Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Cost-optimized, lossless multi-model video inference with synchronized native audio (`h3-full`, `h3-flash`, and `h3-turbo`) — generate videos from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`), discover live capabilities and pricing via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
 
 ## Installation
 
@@ -50,9 +50,15 @@ Install from the Cursor Plugin Marketplace (`.cursor-plugin/plugin.json`) or add
 }
 ```
 
+### skills.sh
+
+```bash
+npx skills add Nuva-Lab/nuva-plugins --skill nuva-video
+```
+
 ### OpenClaw / ClawHub
 
-Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.1.0`.
+Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.2.0`.
 
 ### Official MCP Registry
 
@@ -60,9 +66,12 @@ Published under `ai.nuvalab/nuva-video` (`server.json`) with Streamable HTTP end
 
 ### Headless REST API (`curl` / Scripts / CI)
 
-Create a `nuva_sk_live_*` key at `https://platform.nuvalab.ai/dashboard/keys` and submit jobs directly to `https://api.nuvalab.ai/v1/videos`:
+Discover live models without authentication, then create a `nuva_sk_live_*` key at `https://platform.nuvalab.ai/dashboard/keys` and submit jobs directly to `https://api.nuvalab.ai/v1/videos`:
 
 ```bash
+# Discover live models, capabilities, limits, and pricing (unauthenticated)
+curl "https://api.nuvalab.ai/v1/models"
+
 export NUVA_API_KEY="nuva_sk_live_..."
 IDEMPOTENCY_KEY="$(uuidgen)" # reuse this UUID and body when retrying the same take
 curl -X POST "https://api.nuvalab.ai/v1/videos" \
@@ -70,10 +79,9 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: $IDEMPOTENCY_KEY" \
   -d '{
-    "model": "minimax-h3",
+    "model": "h3-full",
     "prompt": "Morning light across a quiet ceramic studio, slow dolly shot as a potter shapes a bowl with soft wheel hum.",
     "seconds": 5,
-    "resolution": "768p",
     "aspect_ratio": "16:9",
     "audio": true
   }'
@@ -90,7 +98,7 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
 |---|---|
 | `nuva_get_models_and_pricing` | Fetch live public models, capabilities, rates, and quotas |
 | `nuva_estimate_video_cost` | Deterministically estimate micro-USD media-unit costs before generating single or batch takes |
-| `nuva_generate_video` | Submit an async `minimax-h3`, `minimax-h3-flash`, or `minimax-h3-turbo` video job (`t2v`, `fl2v`, or `ref2v`) |
+| `nuva_generate_video` | Submit an async video job (`t2v`, `fl2v`, or `ref2v`) using `h3-full`, `h3-flash`, `h3-turbo`, or any live model ID from `nuva_get_models_and_pricing` |
 | `nuva_get_job` | Inspect job status, progress, ETA, error diagnostics, and signed output URLs |
 | `nuva_list_jobs` | List async jobs with status/model filters and cursor pagination |
 | `nuva_cancel_job` | Cancel a queued or running job (100% credit hold release once `cancelled`) |
@@ -99,15 +107,15 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
 | `nuva_get_usage_summary` | Query daily usage and USD spend by model (1–90 days) |
 | `nuva_get_api_guide` | Retrieve curl, TypeScript, and Python REST API integration guides |
 
-## Public Video Models & Pricing (`pricing_version: "2026-12-05.v1"`)
+## Currently Available Models
 
-| Model | `768p` (Default) | `480p` | Extra Ref Image (`6–9`) | FL2V & Reference Billing |
-|---|---|---|---|---|
-| `minimax-h3` (default) | `$0.068/s` (`$0.34` / 5s) | `$0.032/s` (`$0.16` / 5s) | `$0.035` (`768p`) · `$0.030` (`480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
-| `minimax-h3-flash` | `$0.038/s` (`$0.19` / 5s) | `$0.020/s` (`$0.10` / 5s) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
-| `minimax-h3-turbo` | `$0.038/s` (`$0.19` / 5s) | `$0.020/s` (`$0.10` / 5s) | `$0.020` (`768p` & `480p`) | First 5 ref images & FL2V frames `$0`; ref video at output rate; ref audio `$0` |
+| Wire ID | Display Name | Family / Role |
+|---|---|---|
+| `h3-full` (default) | `H3-full` | Lossless BF16 MiniMax H3 — flagship quality for hero takes |
+| `h3-flash` | `H3-flash` | Lossless BF16 MiniMax H3 — low-latency / high-throughput batching |
+| `h3-turbo` | `H3-turbo` | Lossless BF16 MiniMax H3 — fast lower-cost iteration tier |
 
-All three models support `t2v`, start/end frame `fl2v` (`first_frame_file_id` + optional `last_frame_file_id`, mutually exclusive with reference media), and multi-reference `ref2v`. Failed and cancelled renders incur `$0` charge; 100% of held prepaid credits release automatically once status reaches `failed` or `cancelled`.
+Always query `nuva_get_models_and_pricing` (MCP) or `GET https://api.nuvalab.ai/v1/models` (REST) for the live model catalog, supported modes (`t2v`, `fl2v`, `ref2v`), resolutions, aspect ratios, duration bounds, reference limits, and current unit pricing. Use `nuva_estimate_video_cost` / `POST /v1/quote` for pre-flight USD estimates. Failed and cancelled renders incur `$0` charge; 100% of held prepaid credits release automatically once status reaches `failed` or `cancelled`.
 
 ## Privacy, Legal & Links
 

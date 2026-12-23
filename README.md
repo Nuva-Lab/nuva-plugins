@@ -18,13 +18,19 @@ codex plugin marketplace add Nuva-Lab/nuva-plugins
 codex plugin add nuva-video@nuva-lab
 ```
 
+### skills.sh
+
+```bash
+npx skills add Nuva-Lab/nuva-plugins --skill nuva-video
+```
+
 ## Available Plugins
 
 | Plugin | Directory | MCP Endpoint | Summary |
 |---|---|---|---|
-| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Generate 5–15 second on-brand ad videos, product demos, UGC hooks, campaign takes, and AI video clips with synchronized native audio (`minimax-h3`, `minimax-h3-flash`, and `minimax-h3-turbo`) from text (`t2v`), start/end frames (`fl2v`), or multi-reference media (`ref2v`), estimate clip and batch costs deterministically, monitor async jobs, and inspect usage. |
+| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Cost-optimized, lossless multi-model video inference (`h3-full`, `h3-flash`, `h3-turbo`) via OAuth 2.1 Remote MCP or REST API — generate T2V, FL2V, and multi-reference videos with synchronized native audio, discover live models and limits via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs pre-flight, monitor async jobs, and inspect usage. |
 
-See [`plugins/nuva-video/README.md`](./plugins/nuva-video/README.md) for direct Remote MCP setup (Claude Code, Codex, Cursor), ClawHub / OpenClaw skill usage, Official MCP Registry metadata, REST API examples, and the complete tool and pricing reference.
+See [`plugins/nuva-video/README.md`](./plugins/nuva-video/README.md) for direct Remote MCP setup (Claude Code, Codex, Cursor), ClawHub / OpenClaw skill usage, Official MCP Registry metadata, REST API examples, and the MCP tool and model discovery reference.
 
 ## Authentication & Security Boundary
 

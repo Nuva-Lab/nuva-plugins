@@ -82,7 +82,13 @@ const OPENAI_INTERFACE_CATEGORIES = new Set([
 ]);
 
 const OPENAI_METADATA_FORBIDDEN_RE =
-  /\b(?:minimax(?:-h3(?:-turbo)?)?|claude|anthropic|chatgpt|openai|codex|openclaw|clawhub|gemini|copilot|cursor|fal(?:\.ai)?|rest\s+api)\b/i;
+  /(?<![a-z0-9])(?:minimax(?:-h3(?:-flash|-turbo)?)?|claude|anthropic|chatgpt|openai|codex|openclaw|clawhub|gemini|copilot|cursor|fal(?:\.ai)?|rest[\s_-]+api)(?![a-z0-9])/i;
+
+const LEGACY_WIRE_MODEL_RE = /(?<![A-Za-z0-9_-])minimax-h3(?:-(?:flash|turbo))?(?![A-Za-z0-9_-])/i;
+const STALE_PRICING_COPY_RE = /(?<![a-z0-9])token[\s_-]+pool(?![a-z0-9])|\b4,?096[\s-]+tokens?\b/i;
+const CANONICAL_MODELS_URL_RE = /https:\/\/api\.nuvalab\.ai\/v1\/models(?![A-Za-z0-9_/-])/;
+const canonicalModelRe = (id) => new RegExp(`(?<![A-Za-z0-9_-])${id}(?![A-Za-z0-9_-])`);
+const STALE_OPENAI_RATE_ASSERTION_RE = /\b768p\s+and\s+480p\b/i;
 
 const SERVER_ICON_MIME_TYPES = new Set([
   "image/png",
@@ -127,17 +133,15 @@ function collectNestedStrings(value, prefix, out) {
 
 function findOpenAiMetadataViolations(manifest) {
   const openAiExt = manifest?.extensions?.["com.openai"];
-  const iface = openAiExt?.interface;
   const fields = [
     ["name", manifest?.name],
     ["description", manifest?.description],
     ["author.name", manifest?.author?.name],
     ["keywords", Array.isArray(manifest?.keywords) ? manifest.keywords.join(" ") : ""],
-    ["interface.displayName", iface?.displayName],
-    ["interface.developerName", iface?.developerName],
-    ["interface.shortDescription", iface?.shortDescription],
-    ["interface.longDescription", iface?.longDescription],
   ];
+  if (openAiExt?.interface !== undefined) {
+    collectNestedStrings(openAiExt.interface, "interface", fields);
+  }
   if (openAiExt?.review !== undefined) {
     collectNestedStrings(openAiExt.review, "review", fields);
   }
@@ -531,6 +535,10 @@ if (rootPlugin) {
       extensions: { "com.openai": { interface: { developerName: "Nuva Lab (MiniMax)" } } },
     }),
     findOpenAiMetadataViolations({
+      description: "Supports minimax-h3-flash video jobs via REST-API and Claude_Code.",
+      extensions: { "com.openai": { interface: { supportURL: "https://platform.nuvalab.ai/docs/claude" } } },
+    }),
+    findOpenAiMetadataViolations({
       extensions: {
         "com.openai": {
           review: {
@@ -565,10 +573,15 @@ if (rootPlugin) {
     openAiGuardSelfCheck[0].length === 1 &&
       openAiGuardSelfCheck[1].length === 1 &&
       openAiGuardSelfCheck[2].length === 2 &&
-      openAiGuardSelfCheck[3].length === 3 &&
-      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.positive[0].description")) &&
-      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.positive[0].file_attachment_urls[0]")) &&
-      openAiGuardSelfCheck[3].some((m) => m.startsWith("review.test_cases.negative[1].expected_behavior")),
+      openAiGuardSelfCheck[3].length === 2 &&
+      openAiGuardSelfCheck[3].some((m) => m.startsWith("description (minimax-h3-flash)")) &&
+      openAiGuardSelfCheck[3].some((m) => m.startsWith("interface.supportURL (claude)")) &&
+      findOpenAiMetadataViolations({ description: "REST-API helper." }).length === 1 &&
+      findOpenAiMetadataViolations({ description: "Claude_Code helper." }).length === 1 &&
+      openAiGuardSelfCheck[4].length === 3 &&
+      openAiGuardSelfCheck[4].some((m) => m.startsWith("review.test_cases.positive[0].description")) &&
+      openAiGuardSelfCheck[4].some((m) => m.startsWith("review.test_cases.positive[0].file_attachment_urls[0]")) &&
+      openAiGuardSelfCheck[4].some((m) => m.startsWith("review.test_cases.negative[1].expected_behavior")),
     "OpenAI metadata reference guard catches host/model references in interface, author, and all nested review.test_cases fields without false-positives on neutral words",
   );
   expect(iface?.websiteURL === CANONICAL_PLATFORM_URL, `${pluginRelRoot}/plugin.json websiteURL matches canonical URL`);
@@ -625,6 +638,10 @@ if (rootPlugin) {
         `${pluginRelRoot}/plugin.json review.test_cases.positive[${idx}].tools_triggered lists valid MCP tools (${unknownTools.map((t) => t || "<empty>").join(", ") || triggeredTools.join(", ") || "none"})`,
       );
     });
+    expect(
+      !STALE_OPENAI_RATE_ASSERTION_RE.test(positiveCases[0]?.expected_behavior ?? ""),
+      `${pluginRelRoot}/plugin.json review.test_cases.positive[0].expected_behavior avoids stale hardcoded "768p and 480p" assertion`,
+    );
   }
   expect(
     Array.isArray(negativeCases) && negativeCases.length === 3,
@@ -743,6 +760,63 @@ if (clawhubJson) {
   );
 }
 
+// 2b. Verify cross-store manifest version alignment and reject legacy IDs / stale pricing copy
+const versionedManifestEntries = [
+  [".claude-plugin/marketplace.json (metadata.version)", claudeMarketplace?.metadata?.version],
+  [
+    ".claude-plugin/marketplace.json (plugins[nuva-video].version)",
+    claudeMarketplace?.plugins?.find((p) => p.name === IMMUTABLE_PLUGIN_NAME)?.version,
+  ],
+  [".cursor-plugin/marketplace.json (metadata.version)", cursorMarketplace?.metadata?.version],
+  [`${pluginRelRoot}/.claude-plugin/plugin.json`, claudePlugin?.version],
+  [`${pluginRelRoot}/.cursor-plugin/plugin.json`, cursorPlugin?.version],
+  [`${pluginRelRoot}/plugin.json`, rootPlugin?.version],
+  [`${pluginRelRoot}/clawhub.json`, clawhubJson?.version],
+  [`${pluginRelRoot}/server.json`, serverJson?.version],
+];
+const expectedVersion = rootPlugin?.version;
+expect(
+  typeof expectedVersion === "string" &&
+    SEMVER_RE.test(expectedVersion) &&
+    versionedManifestEntries.every(([, v]) => v === expectedVersion),
+  `All 7 cross-store manifests share identical semver version (${versionedManifestEntries.map(([k, v]) => `${k}=${v ?? "missing"}`).join(", ")})`,
+);
+
+expect(
+  LEGACY_WIRE_MODEL_RE.test("minimax-h3") &&
+    LEGACY_WIRE_MODEL_RE.test("minimax-h3-flash") &&
+    LEGACY_WIRE_MODEL_RE.test("minimax-h3-turbo") &&
+    !LEGACY_WIRE_MODEL_RE.test("MiniMax H3") &&
+    STALE_PRICING_COPY_RE.test("reference token pool") &&
+    STALE_PRICING_COPY_RE.test("video_token_pool") &&
+    STALE_PRICING_COPY_RE.test("token\npool") &&
+    STALE_PRICING_COPY_RE.test("4096 tokens") &&
+    STALE_PRICING_COPY_RE.test("4,096-token") &&
+    !CANONICAL_MODELS_URL_RE.test("https://api.nuvalab.ai/v1/models-old") &&
+    !canonicalModelRe("h3-flash").test("h3-flash-preview"),
+  "Legacy model ID, stale pricing, canonical ID, and discovery URL guards catch mutations without false-positives",
+);
+
+const parsedManifestsForRegressionCheck = [
+  [".claude-plugin/marketplace.json", claudeMarketplace],
+  [".cursor-plugin/marketplace.json", cursorMarketplace],
+  [`${pluginRelRoot}/.claude-plugin/plugin.json`, claudePlugin],
+  [`${pluginRelRoot}/.cursor-plugin/plugin.json`, cursorPlugin],
+  [`${pluginRelRoot}/plugin.json`, rootPlugin],
+  [`${pluginRelRoot}/clawhub.json`, clawhubJson],
+  [`${pluginRelRoot}/server.json`, serverJson],
+];
+for (const [rel, parsed] of parsedManifestsForRegressionCheck) {
+  if (!parsed) continue;
+  const strings = [];
+  collectNestedStrings(parsed, rel, strings);
+  const bad = strings.filter(([, val]) => LEGACY_WIRE_MODEL_RE.test(val) || STALE_PRICING_COPY_RE.test(val));
+  expect(
+    bad.length === 0,
+    `${rel} contains zero legacy minimax-h3 wire IDs or stale token-pool pricing copy (${bad.map(([k]) => k).join(", ") || "none"})`,
+  );
+}
+
 // 3. Verify all 5 square PNG icons
 for (const pngRel of [
   ".claude-plugin/icon.png",
@@ -783,13 +857,19 @@ if (fs.existsSync(skillPath)) {
     `SKILL.md contains zero unknown/phantom nuva_* tool names (${unknownSkillTools.join(", ") || "none"})`,
   );
   expect(
-    /\bminimax-h3\b(?!-)/.test(skillText) &&
-      /\bminimax-h3-flash\b/.test(skillText) &&
-      /\bminimax-h3-turbo\b/.test(skillText) &&
+    /^1\.\s+.*nuva_get_models_and_pricing/m.test(skillText) &&
+      CANONICAL_MODELS_URL_RE.test(skillText) &&
+      canonicalModelRe("h3-full").test(skillText) &&
+      canonicalModelRe("h3-flash").test(skillText) &&
+      canonicalModelRe("h3-turbo").test(skillText) &&
+      skillText.includes('"model": "h3-full"') &&
       skillText.includes("first_frame_file_id") &&
-      skillText.includes("last_frame_file_id") &&
-      skillText.includes("2026-12-05.v1"),
-    "SKILL.md lists live public models (minimax-h3, minimax-h3-flash, minimax-h3-turbo), FL2V frame fields, and 2026-12-05.v1 pricing",
+      skillText.includes("last_frame_file_id"),
+    "SKILL.md starts workflow with live discovery (nuva_get_models_and_pricing + exact GET /v1/models URL), lists canonical models (h3-full, h3-flash, h3-turbo), uses \"model\": \"h3-full\", and documents FL2V frame fields",
+  );
+  expect(
+    !LEGACY_WIRE_MODEL_RE.test(skillText) && !STALE_PRICING_COPY_RE.test(skillText),
+    "SKILL.md contains zero legacy minimax-h3 wire IDs or stale token-pool pricing copy",
   );
   expect(
     skillText.includes("https://platform.nuvalab.ai/SKILL.md"),
