@@ -1,7 +1,7 @@
 {
   "name": "nuva-video",
-  "version": "1.2.0",
-  "description": "Cost-optimized, lossless video inference API via OAuth 2.1 Remote MCP — generate T2V, FL2V, and multi-reference videos with synchronized audio, live model discovery, and pre-flight cost quotes on Nuva Platform.",
+  "version": "1.2.1",
+  "description": "Generate T2V, FL2V, and multi-reference videos with synchronized native audio, live model discovery, and pre-flight cost estimates via OAuth 2.1 Remote MCP on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -20,7 +20,6 @@
     "video",
     "video-generation",
     "video-inference",
-    "lossless",
     "fl2v",
     "ref2v",
     "t2v",

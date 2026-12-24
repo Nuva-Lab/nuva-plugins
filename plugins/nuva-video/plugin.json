@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nuva-video",
-  "version": "1.2.0",
-  "description": "Cost-optimized, lossless video inference API via OAuth 2.1 Remote MCP — generate T2V, FL2V, and multi-reference videos with synchronized audio, live model discovery, and pre-flight cost quotes on Nuva Platform.",
+  "version": "1.2.1",
+  "description": "Generate T2V, FL2V, and multi-reference videos with synchronized native audio, live model discovery, and pre-flight cost estimates via OAuth 2.1 Remote MCP on Nuva Platform.",
   "author": {
     "name": "Nuva Lab, Inc.",
     "email": "support@nuvalab.ai",
@@ -15,7 +15,6 @@
     "video",
     "video-generation",
     "video-inference",
-    "lossless",
     "fl2v",
     "ref2v",
     "t2v",
@@ -28,9 +27,9 @@
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "Nuva Video",
-        "shortDescription": "AI video & ads with audio.",
-        "longDescription": "Connect to Nuva Platform over OAuth 2.1 Remote MCP for cost-optimized, lossless multi-model video inference. Produce on-brand ad videos, product demos, UGC hooks, and campaign takes from text (t2v), start/end frames (fl2v), or multi-reference product, character, motion, and audio assets (ref2v) with synchronized native speech, sound effects, and music. Discover live video models and capabilities, calculate pre-flight per-clip and batch cost estimates, monitor render progress, retrieve signed output URLs, and inspect account usage.",
+        "displayName": "Video by Nuva",
+        "shortDescription": "Generate AI video, ads & audio",
+        "longDescription": "Generate AI videos with synchronized native speech, sound effects, and music on Nuva Platform over OAuth 2.1 Remote MCP, powered by models including H3-full, H3-flash, and H3-turbo. Create ad videos, product demos, short-form clips, and multi-shot scenes from text (t2v), start and end frames (fl2v), or multi-reference character, product, motion, and audio inputs (ref2v). Discover live models, estimate clip and batch costs before rendering, track progress, and download signed MP4s.",
         "developerName": "Nuva Lab, Inc.",
         "category": "Creativity",
         "websiteURL": "https://platform.nuvalab.ai",
@@ -79,15 +78,15 @@
           ],
           "negative": [
             {
-              "description": "Unrelated general writing prompt where Nuva Video must not trigger",
+              "description": "Unrelated general writing prompt where Video by Nuva must not trigger",
               "prompt": "Write a short haiku about autumn leaves falling in Kyoto."
             },
             {
-              "description": "Unrelated local image-processing script request where Nuva Video must not trigger",
+              "description": "Unrelated local image-processing script request where Video by Nuva must not trigger",
               "prompt": "Write a Python script using Pillow to resize a local PNG image to 512x512 pixels."
             },
             {
-              "description": "Out-of-scope static code debugging task where Nuva Video tools must not trigger",
+              "description": "Out-of-scope static code debugging task where Video by Nuva tools must not trigger",
               "prompt": "Explain the difference between TCP and UDP in computer networking."
             }
           ]

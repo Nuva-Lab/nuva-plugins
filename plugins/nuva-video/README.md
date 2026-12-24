@@ -1,6 +1,6 @@
-# Nuva Video Plugin (`nuva-video`)
+# Video by Nuva Plugin (`nuva-video`)
 
-Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Cost-optimized, lossless multi-model video inference with synchronized native audio (`h3-full`, `h3-flash`, and `h3-turbo`) — generate videos from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`), discover live capabilities and pricing via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
+Official agent plugin and Model Context Protocol (MCP) configuration for [Nuva Platform](https://platform.nuvalab.ai). Multi-model video generation with synchronized native audio (`h3-full`, `h3-flash`, and `h3-turbo`) — generate videos from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`), discover live capabilities and pricing via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs before submitting jobs, poll progress and download signed outputs, and inspect account balances and usage.
 
 ## Installation
 
@@ -58,7 +58,7 @@ npx skills add Nuva-Lab/nuva-plugins --skill nuva-video
 
 ### OpenClaw / ClawHub
 
-Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.2.0`.
+Load `./skills/nuva-video` inside this plugin directory (`SKILL.md` at root; canonical web copy at `https://platform.nuvalab.ai/SKILL.md`) or publish from the repository root via `clawhub publish ./plugins/nuva-video/skills/nuva-video --slug nuva-video --version 1.2.1`. Focused creator skills are also bundled under `./skills/commercial-video`, `./skills/cinematography`, and `./skills/character-motion`.
 
 ### Official MCP Registry
 
@@ -111,9 +111,9 @@ curl -X POST "https://api.nuvalab.ai/v1/videos" \
 
 | Wire ID | Display Name | Family / Role |
 |---|---|---|
-| `h3-full` (default) | `H3-full` | Lossless BF16 MiniMax H3 — flagship quality for hero takes |
-| `h3-flash` | `H3-flash` | Lossless BF16 MiniMax H3 — low-latency / high-throughput batching |
-| `h3-turbo` | `H3-turbo` | Lossless BF16 MiniMax H3 — fast lower-cost iteration tier |
+| `h3-full` (default) | `H3-full` | BF16 MiniMax H3 — default tier for hero takes |
+| `h3-flash` | `H3-flash` | BF16 MiniMax H3 — batch generation tier |
+| `h3-turbo` | `H3-turbo` | BF16 MiniMax H3 — iteration tier |
 
 Always query `nuva_get_models_and_pricing` (MCP) or `GET https://api.nuvalab.ai/v1/models` (REST) for the live model catalog, supported modes (`t2v`, `fl2v`, `ref2v`), resolutions, aspect ratios, duration bounds, reference limits, and current unit pricing. Use `nuva_estimate_video_cost` / `POST /v1/quote` for pre-flight USD estimates. Failed and cancelled renders incur `$0` charge; 100% of held prepaid credits release automatically once status reaches `failed` or `cancelled`.
 

@@ -28,7 +28,7 @@ npx skills add Nuva-Lab/nuva-plugins --skill nuva-video
 
 | Plugin | Directory | MCP Endpoint | Summary |
 |---|---|---|---|
-| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Cost-optimized, lossless multi-model video inference (`h3-full`, `h3-flash`, `h3-turbo`) via OAuth 2.1 Remote MCP or REST API — generate T2V, FL2V, and multi-reference videos with synchronized native audio, discover live models and limits via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs pre-flight, monitor async jobs, and inspect usage. |
+| [`nuva-video`](./plugins/nuva-video) | `plugins/nuva-video/` | `https://mcp.nuvalab.ai/mcp` | Multi-model video generation (`h3-full`, `h3-flash`, `h3-turbo`) via OAuth 2.1 Remote MCP or REST API — generate T2V, FL2V, and multi-reference videos with synchronized native audio, discover live models and limits via `nuva_get_models_and_pricing` / `GET /v1/models`, estimate costs pre-flight, monitor async jobs, and inspect usage. |
 
 See [`plugins/nuva-video/README.md`](./plugins/nuva-video/README.md) for direct Remote MCP setup (Claude Code, Codex, Cursor), ClawHub / OpenClaw skill usage, Official MCP Registry metadata, REST API examples, and the MCP tool and model discovery reference.
 

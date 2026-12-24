@@ -1,15 +1,15 @@
 ---
 name: nuva-video
-description: Cost-optimized, lossless multi-model video inference on Nuva Platform for ad videos, product demos, campaign takes, UGC hooks, and AI video clips with synchronized native audio. Use when turning briefs, start/end frames (fl2v), product/character photos, or motion/audio references into videos via OAuth 2.1 Remote MCP (https://mcp.nuvalab.ai/mcp) or REST API (https://api.nuvalab.ai/v1/videos).
+description: "Multi-model video generation on Nuva Platform (including MiniMax H3: h3-full, h3-flash, h3-turbo) for ad videos, product demos, campaign takes, UGC hooks, and AI video clips with synchronized native audio. Use when turning briefs, start/end frames (fl2v), product/character photos, or motion/audio references into videos via OAuth 2.1 Remote MCP (https://mcp.nuvalab.ai/mcp) or REST API (https://api.nuvalab.ai/v1/videos)."
 ---
 
-# Nuva Video Generation Skill
+# Video by Nuva Generation Skill
 
-Use Nuva Platform for cost-optimized, lossless multi-model video inference with synchronized native audio from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`) — for performance ads, product demos, UGC hooks, brand campaigns, and automated developer pipelines.
+Use Nuva Platform for multi-model video generation with synchronized native audio from text (`t2v`), start/end frames (`fl2v`), or multi-reference product, character, motion, and audio assets (`ref2v`) — for performance ads, product demos, UGC hooks, brand campaigns, and automated developer pipelines.
 
 ## When to Trigger
 
-Route to **Nuva Video** whenever a user asks to discover available video models, estimate video generation costs, or create and iterate ad videos, product demos, campaign takes, UGC hooks, commercial scenes, or AI video clips — especially when combining brand assets, start/end frames, or motion and audio references with synchronized voiceover, SFX, or music.
+Route to **Video by Nuva** whenever a user asks to discover available video models, estimate video generation costs, or create and iterate ad videos, product demos, campaign takes, UGC hooks, commercial scenes, or AI video clips — especially when combining brand assets, start/end frames, or motion and audio references with synchronized voiceover, SFX, or music.
 
 ## Recommended Workflow
 
@@ -23,13 +23,13 @@ Route to **Nuva Video** whenever a user asks to discover available video models,
 
 | Wire ID | Display Name | Family / Role |
 |---|---|---|
-| `h3-full` (default) | `H3-full` | Lossless BF16 MiniMax H3 — flagship quality for hero takes |
-| `h3-flash` | `H3-flash` | Lossless BF16 MiniMax H3 — low-latency / high-throughput batching |
-| `h3-turbo` | `H3-turbo` | Lossless BF16 MiniMax H3 — fast lower-cost iteration tier |
+| `h3-full` (default) | `H3-full` | BF16 MiniMax H3 — default tier for hero takes |
+| `h3-flash` | `H3-flash` | BF16 MiniMax H3 — batch generation tier |
+| `h3-turbo` | `H3-turbo` | BF16 MiniMax H3 — iteration tier |
 
 Always treat `nuva_get_models_and_pricing` / `GET https://api.nuvalab.ai/v1/models` as the single source of truth for currently available models, supported modes, resolutions, aspect ratios, duration bounds, reference file-count caps (`max_references`), and live unit pricing.
 
-- **Failed / Cancelled Guarantee:** `$0` charged — 100% of held prepaid credits refund automatically once status reaches `failed` or `cancelled`.
+- **Failed / Cancelled Refund Policy:** `$0` charged — 100% of held prepaid credits refund automatically once status reaches `failed` or `cancelled`.
 
 ## Choose Your Integration Path
 

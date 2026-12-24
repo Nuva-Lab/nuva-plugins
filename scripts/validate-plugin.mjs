@@ -19,8 +19,9 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import {
   MAX_OPENAI_ZIP_BYTES,
-  OPENAI_ZIP_ENTRIES,
   buildOpenAiZip,
+  discoverSkillEntries,
+  getOpenAiZipEntries,
 } from "./build-openai-zip.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -797,6 +798,74 @@ expect(
   "Legacy model ID, stale pricing, canonical ID, and discovery URL guards catch mutations without false-positives",
 );
 
+const UNSUPPORTED_COPY_RE =
+  /(?<![a-z0-9])(?:cost-optimized|lossless|on-brand|guarantee(?:d|s|ing)?|#1|best-in-class|flagship\s+quality|fast\s+lower[\s-]+cost)(?![a-z0-9])/i;
+
+const YAML_NON_STRING_PLAIN_RE = /^(?:null|~|true|false|yes|no|on|off|[-+]?(?:0|[1-9][0-9_]*)(?:\.[0-9_]+)?(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|nan)|0x[0-9a-fA-F_]+|0o[0-7_]+)$/i;
+
+function validateSkillFrontmatter(fmBody, expectedSlug) {
+  const errorsOut = [];
+  const fields = new Map();
+  for (const rawLine of fmBody.split(/\r?\n/)) {
+    if (!rawLine.trim() || rawLine.trim().startsWith("#")) continue;
+    const kv = rawLine.match(/^([A-Za-z0-9_-]+):(?:\s*(.*))?$/);
+    if (!kv) {
+      errorsOut.push(`unexpected line "${rawLine.trim().slice(0, 40)}"`);
+      continue;
+    }
+    const key = kv[1];
+    const rawVal = (kv[2] ?? "").trim();
+    if (fields.has(key)) {
+      errorsOut.push(`duplicate key "${key}"`);
+      continue;
+    }
+    let val = rawVal;
+    if (rawVal.startsWith('"')) {
+      if (!rawVal.endsWith('"') || rawVal.length < 2) {
+        errorsOut.push(`unbalanced double quotes on "${key}"`);
+        continue;
+      }
+      const inner = rawVal.slice(1, -1);
+      if (/(?<!\\)"/.test(inner)) {
+        errorsOut.push(`unescaped inner double quote on "${key}"`);
+        continue;
+      }
+      val = inner.replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    } else if (rawVal.startsWith("'")) {
+      if (!rawVal.endsWith("'") || rawVal.length < 2) {
+        errorsOut.push(`unbalanced single quotes on "${key}"`);
+        continue;
+      }
+      const inner = rawVal.slice(1, -1);
+      if (/(?<!')'(?!')/.test(inner)) {
+        errorsOut.push(`unescaped single quote on "${key}"`);
+        continue;
+      }
+      val = inner.replace(/''/g, "'");
+    } else if (!rawVal) {
+      errorsOut.push(`empty or nested value for "${key}"`);
+      continue;
+    } else if (/^[\[\]{}>|*&!%@`]/.test(rawVal)) {
+      errorsOut.push(`unsupported YAML collection/block/indicator scalar for "${key}" (use a quoted string)`);
+      continue;
+    } else if (YAML_NON_STRING_PLAIN_RE.test(rawVal)) {
+      errorsOut.push(`non-string YAML scalar for "${key}" (use a quoted string)`);
+      continue;
+    } else if (rawVal.includes(": ") || rawVal.endsWith(":")) {
+      errorsOut.push(`unquoted ": " inside plain scalar "${key}" (quote the value)`);
+      continue;
+    }
+    fields.set(key, val);
+  }
+  if (fields.get("name") !== expectedSlug) {
+    errorsOut.push(`name must equal "${expectedSlug}" (got "${fields.get("name") ?? ""}")`);
+  }
+  if (!fields.get("description") || !fields.get("description").trim()) {
+    errorsOut.push("description must be non-empty");
+  }
+  return errorsOut;
+}
+
 const parsedManifestsForRegressionCheck = [
   [".claude-plugin/marketplace.json", claudeMarketplace],
   [".cursor-plugin/marketplace.json", cursorMarketplace],
@@ -815,6 +884,11 @@ for (const [rel, parsed] of parsedManifestsForRegressionCheck) {
     bad.length === 0,
     `${rel} contains zero legacy minimax-h3 wire IDs or stale token-pool pricing copy (${bad.map(([k]) => k).join(", ") || "none"})`,
   );
+  const promoHits = strings.filter(([, val]) => UNSUPPORTED_COPY_RE.test(val));
+  expect(
+    promoHits.length === 0,
+    `${rel} contains zero promotional/guarantee claims (${promoHits.map(([k, v]) => `${k}=${v.match(UNSUPPORTED_COPY_RE)?.[0]}`).join(", ") || "none"})`,
+  );
 }
 
 // 3. Verify all 5 square PNG icons
@@ -828,59 +902,105 @@ for (const pngRel of [
   checkPngSquare(pluginRoot, pngRel, 512, 2048);
 }
 
-// 4. Verify SKILL.md
-const skillPath = path.join(pluginRoot, "skills", "nuva-video", "SKILL.md");
-if (fs.existsSync(skillPath)) {
-  const skillText = fs.readFileSync(skillPath, "utf8");
-  const lines = skillText.trimEnd().split("\n");
-  const fmMatch = skillText.match(/^---\n([\s\S]*?)\n---/);
-  const fmBody = fmMatch ? fmMatch[1] : "";
-  expect(
-    Boolean(fmMatch) &&
-      /^name:\s*nuva-video\s*$/m.test(fmBody) &&
-      /^description:\s*\S+/m.test(fmBody),
-    `${pluginRelRoot}/skills/nuva-video/SKILL.md has valid YAML frontmatter (name: nuva-video + description)`,
-  );
-  expect(
-    lines.length >= 65 && lines.length <= 130,
-    `${pluginRelRoot}/skills/nuva-video/SKILL.md line count (${lines.length}) is concise (65-130 lines)`,
-  );
-  for (const toolName of EXPECTED_MCP_TOOLS) {
-    expect(skillText.includes(toolName), `SKILL.md references MCP tool ${toolName}`);
+// 4. Verify all bundled skills under plugins/nuva-video/skills/<slug>/SKILL.md
+const rootReadmeForCopy = fs.existsSync(rootReadmePath) ? fs.readFileSync(rootReadmePath, "utf8") : "";
+expect(
+  !UNSUPPORTED_COPY_RE.test(rootReadmeForCopy),
+  `Root README.md contains zero promotional/guarantee claims (${rootReadmeForCopy.match(UNSUPPORTED_COPY_RE)?.[0] ?? "none"})`,
+);
+const EXPECTED_SKILLS = [
+  "character-motion",
+  "cinematography",
+  "commercial-video",
+  "nuva-video",
+];
+const fmSelfCheckBad = [
+  "name: nuva-video\ndescription: Includes MiniMax H3: h3-full, h3-flash",
+  "name: nuva-video\ndescription: [unfinished",
+  "name: nuva-video\ndescription: [video]",
+  "name: nuva-video\ndescription: null",
+  "name: nuva-video\ndescription: true",
+  "name: nuva-video\ndescription: 123",
+  "name: nuva-video\ndescription: |",
+];
+const fmSelfCheckGood = validateSkillFrontmatter(
+  'name: nuva-video\ndescription: "Includes MiniMax H3: h3-full, h3-flash"',
+  "nuva-video",
+);
+expect(
+  fmSelfCheckBad.every((sample) => validateSkillFrontmatter(sample, "nuva-video").length > 0) &&
+    fmSelfCheckGood.length === 0,
+  "SKILL.md YAML frontmatter guard rejects unquoted ': ', collections, block indicators, and non-string scalars while accepting quoted strings",
+);
+const discoveredSkillEntries = discoverSkillEntries(pluginRoot, IMMUTABLE_PLUGIN_NAME);
+const discoveredSkillSlugs = discoveredSkillEntries
+  .map((rel) => rel.split("/")[1])
+  .sort();
+expect(
+  JSON.stringify(discoveredSkillSlugs) === JSON.stringify(EXPECTED_SKILLS),
+  `${pluginRelRoot}/skills contains exact expected ${EXPECTED_SKILLS.length} skills (${discoveredSkillSlugs.join(", ") || "none"})`,
+);
+const expectedToolSetGlobal = new Set(EXPECTED_MCP_TOOLS);
+for (const relSkill of discoveredSkillEntries) {
+  const slug = relSkill.split("/")[1];
+  const sPath = path.join(pluginRoot, relSkill);
+  if (!fs.existsSync(sPath)) {
+    fail(`Missing ${pluginRelRoot}/${relSkill}`);
+    continue;
   }
-  const expectedToolSet = new Set(EXPECTED_MCP_TOOLS);
-  const unknownSkillTools = [...new Set(skillText.match(/\bnuva_(?!sk_)[a-z0-9_]+\b/g) ?? [])].filter(
-    (name) => !expectedToolSet.has(name),
+  const sText = fs.readFileSync(sPath, "utf8");
+  const sLines = sText.trimEnd().split("\n");
+  const sFmMatch = sText.match(/^---\n([\s\S]*?)\n---/);
+  const fmErrs = sFmMatch ? validateSkillFrontmatter(sFmMatch[1], slug) : ["missing --- YAML frontmatter block"];
+  expect(
+    fmErrs.length === 0,
+    `${pluginRelRoot}/${relSkill} has strict YAML 1.2 frontmatter (${fmErrs.join("; ") || "ok"})`,
+  );
+  const maxLines = slug === IMMUTABLE_PLUGIN_NAME ? 130 : 100;
+  const minLines = slug === IMMUTABLE_PLUGIN_NAME ? 65 : 50;
+  expect(
+    sLines.length >= minLines && sLines.length <= maxLines,
+    `${pluginRelRoot}/${relSkill} line count (${sLines.length}) is concise (${minLines}-${maxLines} lines)`,
+  );
+  const unknownTools = [...new Set(sText.match(/\bnuva_(?!sk_)[a-z0-9_]+\b/g) ?? [])].filter(
+    (name) => !expectedToolSetGlobal.has(name),
   );
   expect(
-    unknownSkillTools.length === 0,
-    `SKILL.md contains zero unknown/phantom nuva_* tool names (${unknownSkillTools.join(", ") || "none"})`,
+    unknownTools.length === 0,
+    `${relSkill} contains zero unknown/phantom nuva_* tool names (${unknownTools.join(", ") || "none"})`,
   );
   expect(
-    /^1\.\s+.*nuva_get_models_and_pricing/m.test(skillText) &&
-      CANONICAL_MODELS_URL_RE.test(skillText) &&
-      canonicalModelRe("h3-full").test(skillText) &&
-      canonicalModelRe("h3-flash").test(skillText) &&
-      canonicalModelRe("h3-turbo").test(skillText) &&
-      skillText.includes('"model": "h3-full"') &&
-      skillText.includes("first_frame_file_id") &&
-      skillText.includes("last_frame_file_id"),
-    "SKILL.md starts workflow with live discovery (nuva_get_models_and_pricing + exact GET /v1/models URL), lists canonical models (h3-full, h3-flash, h3-turbo), uses \"model\": \"h3-full\", and documents FL2V frame fields",
+    !LEGACY_WIRE_MODEL_RE.test(sText) && !STALE_PRICING_COPY_RE.test(sText),
+    `${relSkill} contains zero legacy minimax-h3 wire IDs or stale token-pool pricing copy`,
   );
   expect(
-    !LEGACY_WIRE_MODEL_RE.test(skillText) && !STALE_PRICING_COPY_RE.test(skillText),
-    "SKILL.md contains zero legacy minimax-h3 wire IDs or stale token-pool pricing copy",
+    !UNSUPPORTED_COPY_RE.test(sText),
+    `${relSkill} contains zero promotional/guarantee claims (${sText.match(UNSUPPORTED_COPY_RE)?.[0] ?? "none"})`,
   );
-  expect(
-    skillText.includes("https://platform.nuvalab.ai/SKILL.md"),
-    "SKILL.md links canonical https://platform.nuvalab.ai/SKILL.md",
-  );
-  expect(
-    skillText.includes("https://platform.nuvalab.ai/llms.txt"),
-    "SKILL.md links https://platform.nuvalab.ai/llms.txt",
-  );
-} else {
-  fail(`Missing ${pluginRelRoot}/skills/nuva-video/SKILL.md`);
+  if (slug === IMMUTABLE_PLUGIN_NAME) {
+    for (const toolName of EXPECTED_MCP_TOOLS) {
+      expect(sText.includes(toolName), `SKILL.md references MCP tool ${toolName}`);
+    }
+    expect(
+      /^1\.\s+.*nuva_get_models_and_pricing/m.test(sText) &&
+        CANONICAL_MODELS_URL_RE.test(sText) &&
+        canonicalModelRe("h3-full").test(sText) &&
+        canonicalModelRe("h3-flash").test(sText) &&
+        canonicalModelRe("h3-turbo").test(sText) &&
+        sText.includes('"model": "h3-full"') &&
+        sText.includes("first_frame_file_id") &&
+        sText.includes("last_frame_file_id"),
+      "SKILL.md starts workflow with live discovery (nuva_get_models_and_pricing + exact GET /v1/models URL), lists canonical models (h3-full, h3-flash, h3-turbo), uses \"model\": \"h3-full\", and documents FL2V frame fields",
+    );
+    expect(
+      sText.includes("https://platform.nuvalab.ai/SKILL.md"),
+      "SKILL.md links canonical https://platform.nuvalab.ai/SKILL.md",
+    );
+    expect(
+      sText.includes("https://platform.nuvalab.ai/llms.txt"),
+      "SKILL.md links https://platform.nuvalab.ai/llms.txt",
+    );
+  }
 }
 
 // 5. Verify plugin README.md & LICENSE
@@ -908,6 +1028,10 @@ if (fs.existsSync(pluginReadmePath)) {
   expect(
     readmeText.includes("US Delaware C-Corp (Nuva Lab, Inc.)"),
     `${pluginRelRoot}/README.md includes exact entity copy "US Delaware C-Corp (Nuva Lab, Inc.)"`,
+  );
+  expect(
+    !UNSUPPORTED_COPY_RE.test(readmeText),
+    `${pluginRelRoot}/README.md contains zero promotional/guarantee claims (${readmeText.match(UNSUPPORTED_COPY_RE)?.[0] ?? "none"})`,
   );
 } else {
   fail(`Missing ${pluginRelRoot}/README.md`);
@@ -992,7 +1116,7 @@ try {
   expect(zipBuf1.equals(zipBuf2), "OpenAI ZIP build is byte-for-byte deterministic");
   const zipEntries = parseZipEntries(zipBuf1);
   const entryNames = [...zipEntries.keys()];
-  const expectedSorted = [...OPENAI_ZIP_ENTRIES].sort();
+  const expectedSorted = getOpenAiZipEntries(IMMUTABLE_PLUGIN_NAME, pluginRoot);
   expect(
     JSON.stringify(entryNames) === JSON.stringify(expectedSorted),
     `OpenAI ZIP central directory contains exact ${expectedSorted.length} expected entries`,
@@ -1049,6 +1173,21 @@ try {
     badCliRun.status !== 0 && !fs.existsSync(badZipPath),
     "build-openai-zip.mjs rejects missing --plugin value without writing archive",
   );
+
+  // Verify discoverSkillEntries rejects a symlinked skills/ root directory
+  const symlinkPluginRoot = path.join(tmpDir, "symlink-plugin");
+  const externalSkillsDir = path.join(tmpDir, "external-skills");
+  fs.mkdirSync(symlinkPluginRoot, { recursive: true });
+  fs.mkdirSync(path.join(externalSkillsDir, "nuva-video"), { recursive: true });
+  fs.writeFileSync(path.join(externalSkillsDir, "nuva-video", "SKILL.md"), "---\nname: nuva-video\ndescription: test\n---\n");
+  fs.symlinkSync(externalSkillsDir, path.join(symlinkPluginRoot, "skills"));
+  let symlinkRejected = false;
+  try {
+    discoverSkillEntries(symlinkPluginRoot, IMMUTABLE_PLUGIN_NAME);
+  } catch {
+    symlinkRejected = true;
+  }
+  expect(symlinkRejected, "discoverSkillEntries rejects symlinked skills/ root directory");
 } catch (err) {
   fail(`OpenAI ZIP build failed: ${err.message}`);
 } finally {

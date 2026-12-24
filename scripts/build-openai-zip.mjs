@@ -29,10 +29,67 @@ export const OPENAI_OAUTH_DEFAULTS = {
   },
 };
 
-export function getOpenAiZipEntries(pluginName = "nuva-video") {
+export function discoverSkillEntries(pluginRoot, pluginName = "nuva-video") {
   if (!KEBAB_CASE_RE.test(pluginName)) {
     throw new Error(`Invalid plugin name: ${pluginName}`);
   }
+  const skillsDir = path.join(pluginRoot, "skills");
+  let skillsStat;
+  try {
+    skillsStat = fs.lstatSync(skillsDir);
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      return [`skills/${pluginName}/SKILL.md`];
+    }
+    throw err;
+  }
+  if (skillsStat.isSymbolicLink()) {
+    throw new Error("Symlinks are forbidden for skills/ directory.");
+  }
+  if (!skillsStat.isDirectory()) {
+    throw new Error("skills/ entry must be a regular directory.");
+  }
+  const names = fs
+    .readdirSync(skillsDir)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const entries = [];
+  for (const slug of names) {
+    const entryPath = path.join(skillsDir, slug);
+    const entryStat = fs.lstatSync(entryPath);
+    if (entryStat.isSymbolicLink()) {
+      throw new Error(`Symlinks are forbidden inside skills/: ${slug}`);
+    }
+    if (!entryStat.isDirectory()) {
+      continue;
+    }
+    if (!KEBAB_CASE_RE.test(slug)) {
+      throw new Error(`Invalid skill directory name (must be kebab-case): ${slug}`);
+    }
+    const skillFile = path.join(entryPath, "SKILL.md");
+    if (!fs.existsSync(skillFile)) {
+      throw new Error(`Skill directory is missing SKILL.md: skills/${slug}`);
+    }
+    const skillStat = fs.lstatSync(skillFile);
+    if (skillStat.isSymbolicLink() || !skillStat.isFile()) {
+      throw new Error(`Skill entry must be a regular file (no symlinks): skills/${slug}/SKILL.md`);
+    }
+    entries.push(`skills/${slug}/SKILL.md`);
+  }
+  const primary = `skills/${pluginName}/SKILL.md`;
+  if (!entries.includes(primary)) {
+    entries.push(primary);
+    entries.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  }
+  return entries;
+}
+
+export function getOpenAiZipEntries(pluginName = "nuva-video", pluginRoot = null) {
+  if (!KEBAB_CASE_RE.test(pluginName)) {
+    throw new Error(`Invalid plugin name: ${pluginName}`);
+  }
+  const skillEntries = pluginRoot
+    ? discoverSkillEntries(pluginRoot, pluginName)
+    : [`skills/${pluginName}/SKILL.md`];
   return [
     "LICENSE",
     "README.md",
@@ -42,8 +99,8 @@ export function getOpenAiZipEntries(pluginName = "nuva-video") {
     "assets/logo.png",
     "mcp.json",
     "plugin.json",
-    `skills/${pluginName}/SKILL.md`,
-  ];
+    ...skillEntries,
+  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 export const OPENAI_ZIP_ENTRIES = getOpenAiZipEntries("nuva-video");
@@ -206,7 +263,7 @@ function assertOpenAiSubmissionRules(pluginRoot, pluginName) {
 export function buildOpenAiZip({ pluginRoot, outFile, pluginName = "nuva-video" }) {
   const openAiMcpJson = assertOpenAiSubmissionRules(pluginRoot, pluginName);
 
-  const zipEntries = getOpenAiZipEntries(pluginName);
+  const zipEntries = getOpenAiZipEntries(pluginName, pluginRoot);
   const entries = [];
   for (const rel of zipEntries) {
     if (rel.endsWith(".app.json") || rel.startsWith("hooks/")) {
